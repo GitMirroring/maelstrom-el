@@ -271,7 +271,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 (cl-defmethod matrix-api-get-membership ((api matrix-api) room-id user-id)
   (matrix-api-get api (format "/rooms/%s/state/m.room.member/%s" room-id user-id) :callback nil))
 
-(cl-defmethod matrix-api-set-membership ((api matrix-api) room-id user-id membership &key (reason "") profile timestamp)
+(cl-defmethod matrix-api-set-membership ((api matrix-api) room-id user-id membership
+                                         &key (reason "") profile timestamp)
   (let ((body `(("membership" . ,membership)
                 ("reason"     . ,reason))))
     (when-let (display-name (map-elt profile 'display-name))

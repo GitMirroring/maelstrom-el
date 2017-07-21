@@ -6,8 +6,12 @@
 
 ;;; Code:
 
+(require 'matrix-api)
+(require 'matrix-room)
+
 (defclass matrix-client ()
-  ((tport :initarg :tport)
+  ((api :initarg :api
+        :type matrix-api)
    (name :initarg :name
          :type string)
    (rooms :initarg :rooms
@@ -47,20 +51,20 @@
 (cl-defmethod matrix-client-login ((client matrix-client))
   (let* ((username (oref client :username))
          (password (matrix-client-get-password client)))
-    (matrix-connection-login-password (oref client :tport) username password
+    (matrix-connection-login-password (oref client :api) username password
                                       :callback (apply-partially 'matrix-client-handle-login client))))
 
-(cl-defmethod matrix-client-handle-login ((client matrix-client) tport data)
+(cl-defmethod matrix-client-handle-login ((client matrix-client) api data)
   (message "Handling Client Login")
   (oset client :user-id (map-elt data 'user\_id))
   ;; Start the sync driver
   (matrix-client-sync-driver client))
 
 (cl-defmethod matrix-client-logout ((client matrix-client))
-  (matrix-connection-logout (oref client :tport)
+  (matrix-connection-logout (oref client :api)
                             :callback (apply-partially 'matrix-client-handle-logout client)))
 
-(cl-defmethod matrix-client-handle-logout ((client matrix-client) tport)
+(cl-defmethod matrix-client-handle-logout ((client matrix-client) api)
   (message "Handling Client Logout")
   (map-do
    (lambda (_ room)
@@ -106,8 +110,8 @@
   "Drives sync requests.
 
 Repeatedly sends /sync queries."
-  (with-slots (tport sync-token) client
-    (matrix-connection-sync tport (oref tport :sync-timeout)
+  (with-slots (api sync-token) client
+    (matrix-connection-sync api (oref api :sync-timeout)
                             (apply-partially #'matrix-client-sync-handler client)
                             :since sync-token)))
 
@@ -175,7 +179,7 @@ DATA is an alist with the car as the room name symbol."
    (map-values (oref client :rooms))))
 
 (cl-defmethod matrix-client-homeserver-host ((client matrix-client))
-  (oref (oref client :tport) :base-url))
+  (oref (oref client :api) :base-url))
 
 (cl-defmethod matrix-client-get-room-by-name ((client matrix-client) name)
   "Get the room in CLIENT for string NAME."
@@ -185,4 +189,5 @@ DATA is an alist with the car as the room name symbol."
       (string-equal (oref room :name) name))
     (oref client :rooms))))
 
+(provide 'matrix-client)
 ;;; matrix-client.el ends here

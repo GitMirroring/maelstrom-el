@@ -1,0 +1,6 @@
+*.elc
+local.mk
+matrix-autoloads.el
+matrix.info
+matrix.texi
+matrix.html
