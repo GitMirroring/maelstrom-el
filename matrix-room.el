@@ -1,0 +1,123 @@
+;;; matrix-room.el --- Matrix rooms  -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2017 Ian Dunn
+
+;; Author: Ian Dunn <dunni@gnu.org>
+;; Maintainer: Ian Dunn <dunni@gnu.org>
+;; Keywords: application
+;; Package-Requires: ((emacs "25.1"))
+;; Version: 0.1
+
+;; This file is part of GNU Emacs.
+
+;; This program is free software; you can redistribute it and/or modify it under
+;; the terms of the GNU General Public License as published by the Free Software
+;; Foundation; either version 3, or (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful, but WITHOUT
+;; ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+;; FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+;; details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;;; Code:
+
+(require 'matrix-api)
+(require 'matrix-user)
+
+(defclass matrix-room ()
+  ((client :initarg :client
+           :type matrix-client
+           :documentation "Client")
+   (id :initarg :id
+       :type symbol
+       :documentation "ID for this room")
+   (name :initarg :name
+         :type string
+         :initform ""
+         :documentation "Name of the room.")
+   (aliases :initarg :aliases
+            :type sequence
+            :documentation "List of aliases for the room.")
+   (members :initarg :members
+            :type list
+            :documentation "List of members (users) of this room.")
+   (last-batch :initarg :last-batch
+               :initform "")
+   (buffer :initarg :buffer
+           :initform nil)
+   (live :initarg :live
+         :initform nil
+         :type boolean
+         :documentation "Whether the room should receive events as they are received.")))
+
+(cl-defmethod matrix-room-tport ((room matrix-room))
+  (oref (oref room :client) :tport))
+
+(cl-defmethod matrix-room-send-message ((room matrix-room) message &key (msg-type "m.text"))
+  (matrix-connection-send-message (matrix-room-tport room) (oref room :id) message :msg-type msg-type))
+
+(cl-defmethod matrix-room-description ((room matrix-room))
+  "A description of ROOM, based on its client's name and its name.
+
+This is intended to be used as a name for buffers created for a room."
+  (format "%s - %s" (oref (oref room :client) :name) (oref room :name)))
+
+(cl-defgeneric matrix-room-handle-events ((room matrix-room) data)
+  )
+
+(cl-defmethod matrix-room-animate ((room matrix-room))
+  (unless (oref room :live)
+    (oset room :live t)
+    (with-current-buffer (matrix-room-make-buffer room)
+      (oset room :buffer (current-buffer))
+      (setq matrix-current-room room)
+      (matrix-room-load-events room))))
+
+(cl-defgeneric matrix-room-make-buffer ((room matrix-room))
+  )
+
+(cl-defmethod matrix-room-buffer-name ((room matrix-room))
+  (matrix-room-description room))
+
+;; TODO Default number of messages to load
+(cl-defmethod matrix-room-load-events ((room matrix-room))
+  (message "Last Token: %s" (oref room :last-batch))
+  (let ((callback (lambda (room data)
+                    (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk))))))
+    (matrix-connection-get-room-messages (matrix-room-tport room)
+                                         (oref room :id)
+                                         (oref room :last-batch)
+                                         "b"
+                                         :callback (apply-partially callback room))))
+
+(cl-defmethod matrix-room-kill ((room matrix-room))
+  (when-let ((buf (get-buffer (matrix-room-buffer-name room))))
+    (kill-buffer buf)))
+
+(cl-defmethod matrix-room-make-member ((room matrix-room) member-message)
+  (map-let (sender content) member-message
+    (pcase-let* (((map ('sender user-id) ('content content)) member-message)
+                 ;; Avatar URL may still exist, but it will be nil, so enforce
+                 ;; the empty string
+                 (avatar-url (or (map-elt content 'avatar\_url) ""))
+                 (name (or (map-elt content 'displayname user-id) user-id))
+                 (_ (message "Name: %s, Avatar: %s, ID: %s" name avatar-url user-id))
+                 (new-member (matrix-user :room room
+                                          :id user-id
+                                          :display-name name
+                                          :avatar-url avatar-url)))
+      (map-put (oref room :members) (intern user-id) new-member))))
+
+(cl-defmethod matrix-room-get-sender ((room matrix-room) sender)
+  ;; Find SENDER in members
+  ;; Get name of user
+  (oref (map-elt (oref room :members) (intern sender)) :display-name))
+
+(provide 'matrix-room)
+
+;;; matrix-room.el ends here

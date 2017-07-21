@@ -1,0 +1,188 @@
+;;; matrix-client.el --- Client -*- lexical-binding: t; -*-
+
+;; Author: Ian Dunn
+
+;;; Commentary:
+
+;;; Code:
+
+(defclass matrix-client ()
+  ((tport :initarg :tport)
+   (name :initarg :name
+         :type string)
+   (rooms :initarg :rooms
+          :type list
+          :initform nil)
+   (username :initarg :username
+             :type string)
+   (sync-token :initarg :sync-token
+               :initform nil)
+   (user-id :initarg :user-id
+            :type string)
+   (room-event-handling :initarg :room-event-handling
+                        :initarg nil)
+   (room-factory :initarg :room-factory
+                 :initform #'matrix-room
+                 :type function)
+   (sync-interval :initarg :sync-interval
+                  :type integer
+                  :initarg 100
+                  :documentation "Sync interval, in ms.")))
+
+(cl-defmethod matrix-client-get-password ((client matrix-client))
+  (when-let ((auth-source-creation-prompts
+              '((username . "Matrix identity: ")
+                (secret . "Matrix password for %u (homeserver: %h): ")))
+             (found (nth 0 (auth-source-search :host (matrix-client-homeserver-host client)
+                                               :user username
+                                               :require '(:user :secret)
+                                               :create t)))
+             (secret (plist-get found :secret)))
+    (let ((save-func (plist-get found :save-function)))
+      (when save-func (funcall save-func)))
+    (if (functionp secret)
+        (funcall secret)
+      secret)))
+
+(cl-defmethod matrix-client-login ((client matrix-client))
+  (let* ((username (oref client :username))
+         (password (matrix-client-get-password client)))
+    (matrix-connection-login-password (oref client :tport) username password
+                                      :callback (apply-partially 'matrix-client-handle-login client))))
+
+(cl-defmethod matrix-client-handle-login ((client matrix-client) tport data)
+  (message "Handling Client Login")
+  (oset client :user-id (map-elt data 'user\_id))
+  ;; Start the sync driver
+  (matrix-client-sync-driver client))
+
+(cl-defmethod matrix-client-logout ((client matrix-client))
+  (matrix-connection-logout (oref client :tport)
+                            :callback (apply-partially 'matrix-client-handle-logout client)))
+
+(cl-defmethod matrix-client-handle-logout ((client matrix-client) tport)
+  (message "Handling Client Logout")
+  (map-do
+   (lambda (_ room)
+     (matrix-room-kill room))
+   (oref client :rooms))
+  (oset client :user-id "")
+  (oset client :sync-token nil)
+  (oset client :rooms nil))
+
+(defun matrix--get-data-from-state (state-list state-type)
+  (seq-find
+    (lambda (event)
+      (string-equal (map-elt event 'type) state-type))
+    state-list))
+
+(defun matrix--get-multiple-from-state (state-list state-type)
+  (seq-filter
+   (lambda (event)
+     (string-equal (map-elt event 'type) state-type))
+   state-list))
+
+;; TODO This should probably be called "add-room"
+(cl-defmethod matrix-client-make-room ((client matrix-client) room-id data)
+  ;; data is a "Joined Room" object (see Matrix doc for details)
+  (message "Making room for %s" room-id)
+  (let* ((state (map-nested-elt data '(state events)))
+         (name (map-nested-elt (matrix--get-data-from-state state "m.room.name") '(content name) (symbol-name room-id)))
+         (aliases (map-nested-elt (matrix--get-data-from-state state "m.room.aliases") '(content aliases)))
+         (members (matrix--get-multiple-from-state state "m.room.member"))
+         (new-room (funcall (oref client :room-factory)
+                            :client client
+                            :id room-id
+                            :name name
+                            :members members
+                            :aliases aliases)))
+    (pp members)
+    ;; Add the members to the new room
+    (seq-do (lambda (member) (matrix-room-make-member new-room member)) members)
+    (map-put (oref client :rooms) room-id new-room))
+  (message "Finished making room for %s" room-id))
+
+(cl-defmethod matrix-client-sync-driver ((client matrix-client))
+  "Drives sync requests.
+
+Repeatedly sends /sync queries."
+  (with-slots (tport sync-token) client
+    (matrix-connection-sync tport (oref tport :sync-timeout)
+                            (apply-partially #'matrix-client-sync-handler client)
+                            :since sync-token)))
+
+(cl-defmethod matrix-client-sync-handler ((client matrix-client)
+                                          &key data error-thrown symbol-status response &allow-other-keys)
+  (unless (string-empty-p (oref client :user-id))
+    (message "Calling Sync Handler")
+    ;; DATA contains the response from the server
+    ;; Store next_batch
+    (oset client :sync-token (map-elt data 'next_batch))
+
+    ;; Parse DATA, calling room-*-handler for each type
+    (map-let (join leave invite) (map-elt data 'rooms)
+      (seq-do (lambda (data) (matrix-client-room-join-handler client data)) join)
+      (seq-do (lambda (data) (matrix-client-room-leave-handler client data)) leave)
+      (seq-do (lambda (data) (matrix-client-room-invite-handler client data)) invite))
+    ;; TODO Handle presence
+
+    ;; Call sync-handler again
+    (run-at-time (/ (oref client :sync-interval) 1000.0) nil 'matrix-client-sync-driver client)))
+
+(cl-defmethod matrix-client-room-join-handler ((client matrix-client) data)
+  "Handle a join.
+
+DATA is an alist with the car as the room name symbol."
+  (let ((room-id (car data))
+        (room-state (cdr data)))
+    (message "Handling Join for %s" room-id)
+    (unless (map-contains-key (oref client :rooms) room-id)
+      (matrix-client-make-room client room-id room-state))
+
+    ;; Check for "live" rooms, and pass them new events
+    (when-let ((room (map-elt (oref client :rooms) room-id)))
+      (when (oref room :live)
+        (matrix-room-handle-events (map-elt room-state 'timeline))))))
+
+(cl-defmethod matrix-client-room-leave-handler ((client matrix-client) data)
+  (let ((room-id (car data))
+        (room-state (cdr data))
+        (room-name )) ;; TODO
+    (message "Handling Leave for %s" room-id)
+    ;; Ignore invitations to joined rooms
+    (when (map-contains-key (oref client :rooms) room-id)
+      (message "Leaving Room %s" room-name)
+      ;; TODO
+      ;; Delete the room, along with its buffer
+      ;; Clear it from CLIENT
+      )))
+
+(cl-defmethod matrix-client-room-invite-handler ((client matrix-client) data)
+  ;; Ask the user, then create a new room
+  (let ((room-id (car data))
+        (room-state (cdr data))
+        (room-name )) ;; TODO
+    (message "Handling Invite for %s" room-name)
+    ;; Ignore invitations to joined rooms
+    (when (and (not (map-contains-key (oref client :rooms) room-id))
+               ;; TODO Use name instead of ID
+               (yes-or-no-p "Received invitation to room %s.  Would you like to join?" room-id))
+      (matrix-client-make-room client room-id room-state))))
+
+(cl-defmethod matrix-client-room-names ((client matrix-client))
+  (mapcar
+   (lambda (room) (oref room :name))
+   (map-values (oref client :rooms))))
+
+(cl-defmethod matrix-client-homeserver-host ((client matrix-client))
+  (oref (oref client :tport) :base-url))
+
+(cl-defmethod matrix-client-get-room-by-name ((client matrix-client) name)
+  "Get the room in CLIENT for string NAME."
+  (cdr
+   (seq-find
+    (pcase-lambda (`(,id . ,room))
+      (string-equal (oref room :name) name))
+    (oref client :rooms))))
+
+;;; matrix-client.el ends here
