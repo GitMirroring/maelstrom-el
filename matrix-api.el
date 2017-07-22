@@ -29,6 +29,8 @@
 (require 'eieio-base)
 (require 'request)
 (require 'map)
+(require 'subr-x)
+(require 'json)
 
 (defclass matrix-api ()
   ((base-url :initarg :base-url
@@ -50,7 +52,7 @@
 
 (cl-defmethod matrix-api-reset-state ((api matrix-api))
   "Reset the internal state of API."
-  (oset api :access-token ""))
+  (oset api access-token ""))
 
 (cl-defmethod matrix-api-create-endpoint ((api matrix-api) api-path path)
   ;; Everything should have a '/' already
@@ -60,8 +62,8 @@
 (cl-defmethod matrix-api-query-params ((api matrix-api) query-params)
   "Add the access token to QUERY-PARAMS."
   ;; TODO Also handle user_id
-  (unless (string-empty-p (oref api :access-token))
-    (push (cons "access_token" (oref api :access-token)) query-params))
+  (unless (string-empty-p (oref api access-token))
+    (push (cons "access_token" (oref api access-token)) query-params))
   query-params)
 
 (cl-defmethod matrix-api-error-handler ((api matrix-api))
@@ -127,7 +129,7 @@
 LOGIN-TYPE is the value for the `type' key.
 ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((cb (cl-function
-             (lambda (api callback &key data response &allow-other-keys)
+             (lambda (api callback &key data &allow-other-keys)
                (when-let ((token (map-elt data 'access_token)))
                  (message "Got access token")
                  (oset api :access-token token)
@@ -152,7 +154,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (matrix-api-post api "/logout"
                             :callback (apply-partially cb api callback))))
 
-;; TODO Handle failure
+;; TODO Handle failure (sync timeout)
 
 (cl-defmethod matrix-api-sync ((api matrix-api) timeout-ms callback
                                &key since filter full-state set-presence)
@@ -172,7 +174,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 ;; TODO Handle Responses for each of these; return it to the user or run a callback
 (cl-defmethod matrix-api-create-room ((api matrix-api) &key room-id public invitees)
   (let ((content `(("visibility" . ,(if public "public" "private")))))
-    (when alias
+    (when room-id
       (map-put content "room_alias_name" room-id))
     (when invitees
       (map-put content "invite" invitees))
@@ -182,11 +184,12 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (matrix-api-post api (format "/join/%s" room-id)))
 
 (cl-defmethod matrix-api-send-state-event ((api matrix-api) room-id event-type content &key state-key timestamp)
-  (let ((path (format "/rooms/%s/state/%s" room-id event-type))
+  (let ((path (format "/rooms/%s/state/%s%s" room-id event-type
+                      (when state-key (format "/%s" state-key))))
         (query-params ()))
     (when timestamp
       (map-put query-params "ts" timestamp))
-    (matrix-api-put api (when state-key (format "/%s" state-key))
+    (matrix-api-put api path
       :content content
       :query-params query-params)))
 
@@ -194,7 +197,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 ;;      Would help to have it documented, nonetheless
 ;; TODO matrix-api-compute-txn-id
 (cl-defmethod matrix-api-send-message-event ((api matrix-api) room-id event-type content &key txn-id timestamp)
-  (let* ((txn-id (or txn-id (cl-incf (oref api :txn-id))))
+  (let* ((txn-id (or txn-id (cl-incf (oref api txn-id))))
          (path (format "/rooms/%s/send/%s/%s" room-id event-type txn-id))
          (query-params ()))
     (when timestamp
@@ -224,9 +227,9 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
            ("msgtype" . "m.location")
            ("body"    . ,name))))
     (when thumb-info
-      (map-put "thumbnail_info" thumb-info))
+      (map-put content "thumbnail_info" thumb-info))
     (when thumb-url
-      (map-put "thumbnail_url" thumb-url))
+      (map-put content "thumbnail_url" thumb-url))
     (matrix-api-send-message-event api room-id "m.room.message" content :timestamp timestamp)))
 
 ;; TOKEN is typically prev_batch
@@ -236,13 +239,13 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                   ("dir"    . ,direction)
                   ("limit"  . ,limit)))
         (cb (cl-function
-             (lambda (api callback &key data &allow-other-keys)
+             (lambda (callback &key data &allow-other-keys)
                (when callback
                  (funcall callback data))))))
     (when to (map-put params "to" to))
     (matrix-api-get api (format "/rooms/%s/messages" room-id)
                            :query-params params
-                           :callback (apply-partially cb api callback))))
+                           :callback (apply-partially cb callback))))
 
 (cl-defmethod matrix-api-get-room-name ((api matrix-api) room-id)
   (map-elt (matrix-api-get api (format "/rooms/%s/state/m.room.name" room-id)) 'name))
@@ -304,7 +307,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((content
          (cond
           (body body)
-          (order ,(("order" . ,order)))
+          (order `(("order" . ,order)))
           (t nil))))
     (matrix-api-put api (format "/user/%s/rooms/%s/tags/%s" user-id room-id tag)
                            :content content)))
@@ -321,10 +324,10 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (matrix-api-get api (format "/rooms/%s/state" room-id)))
 
 (cl-defmethod matrix-api-get-filter ((api matrix-api) user-id filter-id)
-  (matrix-api-get api (format "/user/%s/filter/%s" room-id filter-id)))
+  (matrix-api-get api (format "/user/%s/filter/%s" user-id filter-id)))
 
 (cl-defmethod matrix-api-create-filter ((api matrix-api) user-id filter-params)
-  (matrix-api-post api (format "/user/%s/filter" room-id) :content filter-params))
+  (matrix-api-post api (format "/user/%s/filter" user-id) :content filter-params))
 
 (cl-defmethod matrix-api-upload-media ((api matrix-api) content content-type)
   (matrix-api-post api "" :content content

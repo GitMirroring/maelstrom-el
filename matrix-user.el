@@ -26,6 +26,8 @@
 
 ;;; Code:
 
+(require 'matrix-api)
+
 (defclass matrix-user ()
   ((room :initarg :room
           :type matrix-room)
