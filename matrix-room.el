@@ -55,6 +55,9 @@
                :initform "")
    (buffer :initarg :buffer
            :initform nil)
+   ;; Default chosen at random
+   (num-msgs-to-load :initarg :num-msgs-to-load
+                     :initform 10)
    (live :initarg :live
          :initform nil
          :type boolean
@@ -89,7 +92,6 @@ This is intended to be used as a name for buffers created for a room."
 (cl-defmethod matrix-room-buffer-name ((room matrix-room))
   (matrix-room-description room))
 
-;; TODO Default number of messages to load
 (cl-defmethod matrix-room-load-events ((room matrix-room))
   (message "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
@@ -98,6 +100,7 @@ This is intended to be used as a name for buffers created for a room."
                                   (oref room id)
                                   (oref room last-batch)
                                   "b"
+                                  :limit (oref room num-msgs-to-load)
                                   :callback (apply-partially callback room))))
 
 (cl-defmethod matrix-room-kill ((room matrix-room))
