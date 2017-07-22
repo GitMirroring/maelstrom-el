@@ -5,10 +5,10 @@
 ;; Author: Ian Dunn <dunni@gnu.org>
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
-;; Package-Requires: ((emacs "25.1"))
+;; Package-Requires: ((emacs "25.1") (request "0.1"))
 ;; Version: 0.1
 
-;; This file is part of GNU Emacs.
+;; This file is NOT part of GNU Emacs.
 
 ;; This program is free software; you can redistribute it and/or modify it under
 ;; the terms of the GNU General Public License as published by the Free Software
@@ -27,8 +27,10 @@
 ;;; Code:
 
 (require 'matrix-api)
-(require 'matrix-user)
 (require 'matrix-client)
+
+(declare-function matrix-user "matrix-user.el")
+(declare-function matrix-user-display-name "matrix-user.el")
 
 (defvar-local matrix-current-room nil)
 
@@ -118,7 +120,13 @@ This is intended to be used as a name for buffers created for a room."
 (cl-defmethod matrix-room-get-sender ((room matrix-room) sender)
   ;; Find SENDER in members
   ;; Get name of user
-  (oref (map-elt (oref room members) (intern sender)) display-name))
+  (matrix-user-display-name (map-elt (oref room members) (intern sender))))
+
+(cl-defmethod matrix-room-live-p ((room matrix-room))
+  (oref room live))
+
+(defun matrix-send-to-current-room (msg-str)
+  (matrix-room-send-message matrix-current-room msg-str))
 
 (provide 'matrix-room)
 

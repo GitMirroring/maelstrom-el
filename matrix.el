@@ -1,0 +1,84 @@
+;;; matrix.el --- Emacs Matrix Client -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2017 Ian Dunn
+
+;; Author: Ian Dunn <dunni@gnu.org>
+;; Maintainer: Ian Dunn <dunni@gnu.org>
+;; Keywords: application
+;; Package-Requires: ((emacs "25.1") (request "0.1"))
+;; Version: 0.1
+
+;; This file is NOT part of GNU Emacs.
+
+;; This program is free software; you can redistribute it and/or modify it under
+;; the terms of the GNU General Public License as published by the Free Software
+;; Foundation; either version 3, or (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful, but WITHOUT
+;; ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+;; FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+;; details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;;; Code:
+
+(require 'matrix-client)
+(require 'matrix-room)
+
+(defvar matrix-registered-clients (make-hash-table :test #'equal))
+(defvar matrix-default-client nil)
+
+(cl-defun matrix-register-client (&key name default base-url username
+                                       (room-factory 'matrix-room)
+                                       (sync-interval 100)
+                                       (room-event-handling nil))
+  (let* ((new-api (matrix-api :base-url base-url))
+         (new-client (matrix-client :name name
+                                    :api new-api
+                                    :username username
+                                    :room-factory room-factory
+                                    :room-event-handling room-event-handling
+                                    :sync-interval sync-interval)))
+    (map-put matrix-registered-clients name new-client)
+    (when default
+      (setq matrix-default-client new-client))))
+
+(defun matrix-login-registered-clients ()
+  (interactive)
+  (dolist (client (map-values matrix-registered-clients))
+    (matrix-client-login client)))
+
+(defun matrix-logout-registered-clients ()
+  (interactive)
+  (dolist (client (map-values matrix-registered-clients))
+    (matrix-client-logout client)))
+
+(defun matrix--completing-read-map (prompt map)
+  (map-elt map (completing-read prompt map) nil 'equal))
+
+(defun matrix--choose-client (use-default)
+  (if (and use-default matrix-default-client)
+      matrix-default-client
+    (matrix--completing-read-map "Client: " matrix-registered-clients)))
+
+(defun matrix-client--choose-room (client)
+  (let ((room-map (map-apply
+                   (lambda (_ room)
+                     (cons (oref room name) room))
+                   (oref client rooms))))
+    (matrix--completing-read-map "Room: " room-map)))
+
+(defun matrix-activate-room (room)
+  "If prefix arg is given select the client.  Otherwise, use the default."
+  (interactive
+   (let ((clnt (matrix--choose-client (not current-prefix-arg))))
+     (list (matrix-client--choose-room clnt))))
+  (matrix-room-animate room))
+
+(provide 'matrix)
+
+;;; matrix.el ends here

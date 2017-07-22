@@ -40,6 +40,9 @@
                :type string
                :initform "")))
 
+(cl-defmethod matrix-user-display-name ((user matrix-user))
+  (oref user display-name))
+
 (provide 'matrix-user)
 
 ;;; matrix-user.el ends here

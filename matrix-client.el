@@ -1,12 +1,37 @@
 ;;; matrix-client.el --- Client -*- lexical-binding: t; -*-
 
-;; Author: Ian Dunn
+;; Copyright (C) 2017 Ian Dunn
+
+;; Author: Ian Dunn <dunni@gnu.org>
+;; Maintainer: Ian Dunn <dunni@gnu.org>
+;; Keywords: application
+;; Package-Requires: ((emacs "25.1") (request "0.1"))
+;; Version: 0.1
+
+;; This file is NOT part of GNU Emacs.
+
+;; This program is free software; you can redistribute it and/or modify it under
+;; the terms of the GNU General Public License as published by the Free Software
+;; Foundation; either version 3, or (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful, but WITHOUT
+;; ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+;; FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+;; details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 ;;; Commentary:
 
 ;;; Code:
 
 (require 'matrix-api)
+
+(declare-function matrix-room-kill "matrix-room.el")
+(declare-function matrix-room-make-member "matrix-room.el")
+(declare-function matrix-room-handle-events "matrix-room.el")
+(declare-function matrix-room-live-p "matrix-room.el")
 
 (defclass matrix-client ()
   ((api :initarg :api
@@ -144,7 +169,7 @@ DATA is an alist with the car as the room name symbol."
 
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
-      (when (oref room live)
+      (when (matrix-room-live-p room)
         (matrix-room-handle-events (map-elt room-state 'timeline))))))
 
 (cl-defmethod matrix-client-room-leave-handler ((client matrix-client) data)
