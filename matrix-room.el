@@ -50,6 +50,7 @@
             :documentation "List of aliases for the room.")
    (members :initarg :members
             :type list
+            :initform nil
             :documentation "List of members (users) of this room.")
    (last-batch :initarg :last-batch
                :initform "")
@@ -57,6 +58,7 @@
            :initform nil)
    ;; Default chosen at random
    (num-msgs-to-load :initarg :num-msgs-to-load
+                     :type integer
                      :initform 10)
    (live :initarg :live
          :initform nil
@@ -106,9 +108,15 @@ This is intended to be used as a name for buffers created for a room."
                                   :limit (oref room num-msgs-to-load)
                                   :callback (apply-partially callback room))))
 
-(cl-defmethod matrix-room-destroy ((room matrix-room))
+(cl-defmethod matrix-room-deactivate ((room matrix-room))
   (when-let ((buf (get-buffer (matrix-room-buffer-name room))))
-    (kill-buffer buf)))
+    (kill-buffer buf))
+  (oset room :live nil)
+  (oset room :last-batch nil))
+
+(cl-defmethod matrix-room-destroy ((room matrix-room))
+  (matrix-room-deactivate room)
+  (oset room :members nil))
 
 (cl-defmethod matrix-room-make-member ((room matrix-room) member-message)
   (pcase-let* (((map ('sender user-id) ('content content)) member-message)

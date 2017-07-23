@@ -65,12 +65,19 @@
       matrix-default-client
     (matrix--completing-read-map "Client: " matrix-registered-clients)))
 
+(defun matrix-client--room-map (client)
+  (map-apply
+   (lambda (_ room)
+     (cons (oref room name) room))
+   (oref client rooms)))
+
 (defun matrix-client--choose-room (client)
-  (let ((room-map (map-apply
-                   (lambda (_ room)
-                     (cons (oref room name) room))
-                   (oref client rooms))))
+  (let ((room-map (matrix-client--room-map client)))
     (matrix--completing-read-map "Room: " room-map)))
+
+(defun matrix-client--choose-active-room (client)
+  (let ((room-map (matrix-client--room-map client)))
+    (matrix--completing-read-map "Room: " (map-filter (lambda (_ room) (matrix-room-live-p room)) room-map))))
 
 (defun matrix-activate-room (room)
   "If prefix arg is given select the client.  Otherwise, use the default."
@@ -78,6 +85,12 @@
    (let ((clnt (matrix--choose-client (not current-prefix-arg))))
      (list (matrix-client--choose-room clnt))))
   (matrix-room-animate room))
+
+(defun matrix-deactivate-room (room)
+  (interactive
+   (let ((clnt (matrix--choose-client (not current-prefix-arg))))
+     (list (matrix-client--choose-active-room clnt))))
+  (matrix-room-deactivate room))
 
 (provide 'matrix)
 
