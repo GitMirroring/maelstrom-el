@@ -35,6 +35,26 @@
 
 (defvar-local matrix-current-room nil)
 
+(defgroup matrix-room ()
+  "Customization settings for rooms."
+  :prefix 'matrix-room
+  :group 'matrix)
+
+(defface matrix-user
+  '((t :underline t))
+  "Basic face for users."
+  :group 'matrix-room)
+
+(defface matrix-self
+  '((t :inherit 'matrix-user :foreground "red"))
+  "Face for self in matrix buffer."
+  :group 'matrix-room)
+
+(defface matrix-others
+  '((t :inherit 'matrix-user :foreground "blue"))
+  "Face for other users in a room buffer."
+  :group 'matrix-room)
+
 (defclass matrix-room ()
   ((client :initarg :client
            :type matrix-client
@@ -85,8 +105,12 @@ This is intended to be used as a name for buffers created for a room."
   (unless (oref room live)
     (oset room live t)
     (with-current-buffer (matrix-room-make-buffer room)
+      ;; HACK We shouldn't need to disable font-lock, but some interfaces (LUI)
+      ;; won't work without it.
+      (font-lock-mode -1)
       (oset room buffer (current-buffer))
       (setq matrix-current-room room)
+      (add-hook 'kill-buffer-hook 'matrix-kill-current-room nil t)
       (matrix-room-load-events room))))
 
 (cl-defgeneric matrix-room-make-buffer ((room matrix-room))
@@ -109,14 +133,18 @@ This is intended to be used as a name for buffers created for a room."
                                   :limit (oref room num-msgs-to-load)
                                   :callback (apply-partially callback room))))
 
-(cl-defmethod matrix-room-deactivate ((room matrix-room))
-  (when-let ((buf (get-buffer (matrix-room-buffer-name room))))
+(cl-defmethod matrix-room-buffer ((room matrix-room))
+  (get-buffer (matrix-room-buffer-name room)))
+
+(cl-defmethod matrix-room-deactivate ((room matrix-room) &optional (kill-buf t))
+  (when-let ((want-to-kill kill-buf)
+             (buf (matrix-room-buffer)))
     (kill-buffer buf))
   (oset room :live nil)
-  (oset room :last-batch nil))
+  (oset room :last-batch ""))
 
 (cl-defmethod matrix-room-destroy ((room matrix-room))
-  (matrix-room-deactivate room)
+  (matrix-room-deactivate room t)
   (oset room :members nil))
 
 (cl-defmethod matrix-room-make-member ((room matrix-room) member-message)
@@ -133,10 +161,13 @@ This is intended to be used as a name for buffers created for a room."
                                         :avatar-url avatar-url)))
     (map-put (oref room members) (intern user-id) new-member)))
 
+(cl-defmethod matrix-room-get-user-by-id ((room matrix-room) sender-id)
+  (map-elt (oref room members) (intern sender-id)))
+
 (cl-defmethod matrix-room-get-sender ((room matrix-room) sender)
   ;; Find SENDER in members
   ;; Get name of user
-  (matrix-user-display-name (map-elt (oref room members) (intern sender))))
+  (matrix-user-display-name (matrix-room-get-user-by-id room sender)))
 
 (cl-defmethod matrix-room-live-p ((room matrix-room))
   (oref room live))
@@ -144,8 +175,22 @@ This is intended to be used as a name for buffers created for a room."
 (defun matrix-send-to-current-room (msg-str)
   (matrix-room-send-message matrix-current-room msg-str))
 
+(defun matrix-kill-current-room (&optional kill-buf)
+  (when-let ((room matrix-current-room))
+    (matrix-room-deactivate room kill-buf)))
+
 (cl-defmethod matrix-room-name ((room matrix-room))
   (oref room name))
+
+(cl-defmethod matrix-room-user-id ((room matrix-room))
+  (oref (oref room client) user-id))
+
+(cl-defmethod matrix-room-fontify-sender ((room matrix-room) sender-id)
+  (let* ((user (matrix-room-get-user-by-id room sender-id))
+         (name (matrix-user-display-name user)))
+    (if (string-equal sender-id (matrix-room-user-id room))
+        (propertize name 'face 'matrix-self)
+      (propertize name 'face 'matrix-others))))
 
 (provide 'matrix-room)
 

@@ -26,6 +26,9 @@
 
 ;;; Code:
 
+(require 'lui)
+(require 'matrix-log)
+
 (defvar lui-prompt-string "> ")
 
 (define-derived-mode matrix-lui-mode lui-mode "Matrix Room"
@@ -49,14 +52,15 @@
 (cl-defmethod matrix-lui-room-handle-message ((room matrix-lui-room) message)
   ;; Have to use map-let, since pcase-let won't work with the timestamp
   (map-let (sender ('origin\_server\_ts ts) content) message
-    (let ((lui-time-stamp-time (seconds-to-time (/ ts 1000.0)))
-          (sender (matrix-room-get-sender room sender)))
+    (let ((lui-time-stamp-time (seconds-to-time (/ ts 1000.0))))
       (pcase (map-elt content 'msgtype)
         ('"m.text"
-         (message "Got Text message")
-         (lui-insert (concat (propertize sender 'face 'underline) "\n"
-                             (map-elt content 'body)
-                             "\n")))
+         (matrix--log-info "Got Text message")
+         (lui-insert-with-text-properties
+          (concat (matrix-room-fontify-sender room sender) "\n"
+                  (map-elt content 'body)
+                  "\n")
+          'not-tracked-p nil))
         ('"m.emote")
         ('"m.notice")
         ('"m.image")
@@ -70,7 +74,7 @@
     (seq-do
      (lambda (event)
        (map-let (type content sender) event
-         (message "Type: %s" type)
+         (matrix--log-info "Type: %s" type)
          (pcase type
            ('"m.room.message"
             (matrix-lui-room-handle-message room event))

@@ -32,6 +32,11 @@
 (defvar matrix-registered-clients (make-hash-table :test #'equal))
 (defvar matrix-default-client nil)
 
+(defgroup matrix ()
+  "Emacs interface for interacting with the matrix API"
+  :prefix 'matrix
+  :group 'applications)
+
 (cl-defun matrix-register-client (&key name default base-url username
                                        (room-factory 'matrix-room)
                                        (sync-interval 100)
@@ -79,12 +84,18 @@
   (let ((room-map (matrix-client--room-map client)))
     (matrix--completing-read-map "Room: " (map-filter (lambda (_ room) (matrix-room-live-p room)) room-map))))
 
-(defun matrix-activate-room (room)
-  "If prefix arg is given select the client.  Otherwise, use the default."
+(defun matrix-activate-room (room &optional other-window)
+  "If prefix arg is given, use other window.
+
+If double prefix arg is given select the client.  Otherwise, use the default."
   (interactive
-   (let ((clnt (matrix--choose-client (not current-prefix-arg))))
-     (list (matrix-client--choose-room clnt))))
-  (matrix-room-animate room))
+   (let ((clnt (matrix--choose-client (not (eq current-prefix-arg 16)))))
+     (list (matrix-client--choose-room clnt) (eq current-prefix-arg 4))))
+  (matrix-room-animate room)
+  (let ((buf (matrix-room-buffer room)))
+    (if other-window
+        (switch-to-buffer-other-window buf)
+      (switch-to-buffer buf))))
 
 (defun matrix-deactivate-room (room)
   (interactive

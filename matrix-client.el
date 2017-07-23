@@ -128,7 +128,7 @@
                             :name name
                             :members members
                             :aliases aliases)))
-    (pp members)
+    (matrix--log-debug "Members: %s" members)
     ;; Add the members to the new room
     (seq-do (lambda (member) (matrix-room-make-member new-room member)) members)
     (map-put (oref client rooms) room-id new-room))
