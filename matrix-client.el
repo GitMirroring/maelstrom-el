@@ -80,6 +80,7 @@
     (matrix-api-login-password (oref client api) username password
                                :callback (apply-partially 'matrix-client-handle-login client))))
 
+;; Second argument is API, which we don't need
 (cl-defmethod matrix-client-handle-login ((client matrix-client) _ data)
   (matrix--log-info "Handling Client Login")
   (oset client :user-id (map-elt data 'user\_id))
