@@ -33,6 +33,7 @@
 (declare-function matrix-room-make-member "matrix-room.el")
 (declare-function matrix-room-handle-events "matrix-room.el")
 (declare-function matrix-room-live-p "matrix-room.el")
+(declare-function matrix-room-name "matrix-room.el")
 
 (defclass matrix-client ()
   ((api :initarg :api
@@ -177,12 +178,11 @@ DATA is an alist with the car as the room name symbol."
         (matrix-room-handle-events room (map-nested-elt room-state '(timeline events)))))))
 
 (cl-defmethod matrix-client-room-leave-handler ((client matrix-client) data)
-  (let ((room-id (car data))
-        (room-name )) ;; TODO
+  (let ((room-id (car data)))
     (matrix--log-info "Handling Leave for %s" room-id)
     ;; Ignore invitations to joined rooms
     (when-let ((room (map-elt (oref client rooms) room-id)))
-      (matrix--log-info "Leaving Room %s" room-name)
+      (matrix--log-info "Leaving Room %s" (matrix-room-name room))
       ;; Delete the room, along with its buffer
       (matrix-room-destroy room)
       ;; Clear it from CLIENT
@@ -190,14 +190,15 @@ DATA is an alist with the car as the room name symbol."
 
 (cl-defmethod matrix-client-room-invite-handler ((client matrix-client) data)
   ;; Ask the user, then create a new room
-  (let ((room-id (car data))
-        (room-state (cdr data))
-        (room-name )) ;; TODO
-    (matrix--log-info "Handling Invite for %s" room-name)
+  (let* ((room-id (car data))
+         (room-state (cdr data))
+         (name (map-nested-elt (matrix--get-data-from-state room-state "m.room.name")
+                               '(content name)
+                               (symbol-name room-id))))
+    (matrix--log-info "Handling Invite for %s" name)
     ;; Ignore invitations to joined rooms
     (when (and (not (map-contains-key (oref client rooms) room-id))
-               ;; TODO Use name instead of ID
-               (yes-or-no-p "Received invitation to room %s.  Would you like to join?" room-id))
+               (yes-or-no-p "Received invitation to room %s.  Would you like to join?" name))
       (matrix-client-make-room client room-id room-state))))
 
 (cl-defmethod matrix-client-room-names ((client matrix-client))

@@ -144,6 +144,9 @@ This is intended to be used as a name for buffers created for a room."
 (defun matrix-send-to-current-room (msg-str)
   (matrix-room-send-message matrix-current-room msg-str))
 
+(cl-defmethod matrix-room-name ((room matrix-room))
+  (oref room name))
+
 (provide 'matrix-room)
 
 ;;; matrix-room.el ends here
