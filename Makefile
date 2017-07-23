@@ -21,8 +21,8 @@ include defaults.mk
 # Load local definitions
 include local.mk
 
-EMACS=emacs --batch -L $(request_path)
-ALLSRC=matrix-api.el matrix-client.el matrix-room.el matrix-user.el matrix.el
+EMACS=emacs --batch -L $(request_path) -L $(log4e_path)
+ALLSRC=matrix-log.el matrix-api.el matrix-client.el matrix-room.el matrix-user.el matrix.el
 SOURCE=$(ALLSRC)
 TARGET=$(patsubst %.el,%.elc,$(SOURCE))
 
@@ -37,7 +37,8 @@ compile: $(TARGET)
 	-L "." \
 	-f batch-byte-compile $<
 
-matrix-api.elc:
+matrix-log.elc:
+matrix-api.elc: matrix-log.elc
 matrix-client.elc: matrix-api.elc
 matrix-room.elc: matrix-client.elc
 matrix-user.elc: matrix-room.elc

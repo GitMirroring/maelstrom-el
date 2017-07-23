@@ -21,6 +21,8 @@ prefix = /usr/share
 
 request_path = $(prefix)/emacs/site-lisp/request
 
+log4e_path = $(prefix)/emacs/site-lisp/log4e
+
 info_dir = $(prefix)/info
 
 lisp_dir = $(prefix)/emacs/site-lisp/
