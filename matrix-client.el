@@ -34,6 +34,7 @@
 (declare-function matrix-room-handle-events "matrix-room.el")
 (declare-function matrix-room-live-p "matrix-room.el")
 (declare-function matrix-room-name "matrix-room.el")
+(declare-function matrix-room-update-last-batch "matrix-room.el")
 
 (defclass matrix-client ()
   ((api :initarg :api

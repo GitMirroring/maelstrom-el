@@ -68,6 +68,8 @@
   query-params)
 
 (cl-defmethod matrix-api-error-handler ((api matrix-api) &key error-thrown &allow-other-keys)
+  ;; Ignore this for now, but it might be used later.
+  (ignore api)
   (matrix--log-error (error-message-string error-thrown)))
 
 ;; Attempt at using simple url-retrieve to remove request dependency
@@ -112,6 +114,8 @@
       (request-response-data resp))))
 
 (cl-defmethod matrix-api-default-callback ((api matrix-api) &key data response)
+  ;; Ignore this for now, but it might be used later.
+  (ignore api)
   (matrix--log-debug "Result of PUT/POST: data=%s, response=%s" data response))
 
 (cl-defmethod matrix-api-put ((api matrix-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
