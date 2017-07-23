@@ -31,6 +31,7 @@
 (require 'map)
 (require 'subr-x)
 (require 'json)
+(require 'matrix-log)
 
 (defclass matrix-api ()
   ((base-url :initarg :base-url
@@ -66,18 +67,18 @@
     (push (cons "access_token" (oref api access-token)) query-params))
   query-params)
 
-(cl-defmethod matrix-api-error-handler ((api matrix-api))
-  ;; TODO
-  )
+(cl-defmethod matrix-api-error-handler ((api matrix-api) &key error-thrown &allow-other-keys)
+  (matrix--log-error (error-message-string error-thrown)))
 
-(cl-defmethod matrix-api-url-retrieve ((api matrix-api) method path
-                                       &key query-params content headers
-                                       (api-path "/_matrix/client/r0") callback)
-  (let* ((url-request-extra-headers (cons '("Content-Type" . "application/json") headers))
-         (url-request-data (json-encode content))
-         (url-request-method (upcase method)))
-    ;; TODO Handle parsing the response and query parameters
-    (url-retrieve (matrix-api-create-endpoint api api-path path) callback)))
+;; Attempt at using simple url-retrieve to remove request dependency
+;; (cl-defmethod matrix-api-url-retrieve ((api matrix-api) method path
+;;                                        &key query-params content headers
+;;                                        (api-path "/_matrix/client/r0") callback)
+;;   (let* ((url-request-extra-headers (cons '("Content-Type" . "application/json") headers))
+;;          (url-request-data (json-encode content))
+;;          (url-request-method (upcase method)))
+;;     ;; TODO Handle parsing the response and query parameters
+;;     (url-retrieve (matrix-api-create-endpoint api api-path path) callback)))
 
 (cl-defmethod matrix-api-request ((api matrix-api) method path
                                   &key query-params content headers
@@ -85,6 +86,11 @@
   (unless (assoc "Content-Type" headers)
     (map-put headers "Content-Type" "application/json")
     (setq content (json-encode content)))
+  (matrix--log-debug "Parameters - type: %s, params: %s, content: %s, headers: %s"
+                     (upcase method)
+                     (matrix-api-query-params api query-params)
+                     content
+                     headers)
   (request (matrix-api-create-endpoint api api-path path)
            :type (upcase method)
            :params (matrix-api-query-params api query-params)
@@ -105,9 +111,11 @@
       ;; Don't process this if a callback was specified
       (request-response-data resp))))
 
-;; TODO Use default handler and make these async by default
+(cl-defmethod matrix-api-default-callback ((api matrix-api) &key data response)
+  (matrix--log-debug "Result of PUT/POST: data=%s, response=%s" data response))
 
 (cl-defmethod matrix-api-put ((api matrix-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
+  (setq callback (or callback (apply-partially #'matrix-api-default-callback api)))
   (matrix-api-request api "PUT" path
                           :query-params query-params
                           :content content
@@ -116,6 +124,7 @@
                           :headers headers))
 
 (cl-defmethod matrix-api-post ((api matrix-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
+  (setq callback (or callback (apply-partially #'matrix-api-default-callback api)))
   (matrix-api-request api "POST" path
                           :query-params query-params
                           :callback callback
@@ -148,7 +157,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((cb (cl-function
              (lambda (api callback &key error-thrown &allow-other-keys)
                (unless error-thrown
-                 (message "Logged out")
+                 (matrix--log-info "Logged out")
                  (matrix-api-reset-state api)
                  (when callback (funcall callback api)))))))
     (matrix-api-post api "/logout"
@@ -183,7 +192,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 (cl-defmethod matrix-api-join-room ((api matrix-api) room-id)
   (matrix-api-post api (format "/join/%s" room-id)))
 
-(cl-defmethod matrix-api-send-state-event ((api matrix-api) room-id event-type content &key state-key timestamp)
+(cl-defmethod matrix-api-send-state-event ((api matrix-api) room-id event-type
+                                           content &key state-key timestamp)
   (let ((path (format "/rooms/%s/state/%s%s" room-id event-type
                       (when state-key (format "/%s" state-key))))
         (query-params ()))
@@ -213,7 +223,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
      api room-id "m.room.message"
      final-content :timestamp timestamp)))
 
-(cl-defmethod matrix-api-send-content ((api matrix-api) room-id item-url item-name msg-type &key info timestamp)
+(cl-defmethod matrix-api-send-content ((api matrix-api) room-id item-url
+                                       item-name msg-type &key info timestamp)
   (let ((content
          `(("url" . ,item-url)
            ("msgtype" . ,msg-type)
@@ -221,7 +232,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
            ("info" . ,info))))
     (matrix-api-send-message-event api room-id "m.room.message" content :timestamp timestamp)))
 
-(cl-defmethod matrix-api-send-location ((api matrix-api) room-id geo-uri name &key thumb-info thumb-url timestamp)
+(cl-defmethod matrix-api-send-location ((api matrix-api) room-id geo-uri name
+                                        &key thumb-info thumb-url timestamp)
   (let ((content
          `(("geo_uri" . ,geo-uri)
            ("msgtype" . "m.location")
@@ -233,7 +245,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (matrix-api-send-message-event api room-id "m.room.message" content :timestamp timestamp)))
 
 ;; TOKEN is typically prev_batch
-(cl-defmethod matrix-api-get-room-messages ((api matrix-api) room-id token direction &key (limit 10) to callback)
+(cl-defmethod matrix-api-get-room-messages ((api matrix-api) room-id token direction
+                                            &key (limit 10) to callback)
   (let ((params `(("roomId" . ,room-id)
                   ("from"   . ,token)
                   ("dir"    . ,direction)
