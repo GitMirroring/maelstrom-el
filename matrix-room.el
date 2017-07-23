@@ -92,6 +92,9 @@ This is intended to be used as a name for buffers created for a room."
 (cl-defmethod matrix-room-buffer-name ((room matrix-room))
   (matrix-room-description room))
 
+(cl-defmethod matrix-room-update-last-batch ((room matrix-room) last-batch)
+  (oset room :last-batch last-batch))
+
 (cl-defmethod matrix-room-load-events ((room matrix-room))
   (message "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
@@ -103,7 +106,7 @@ This is intended to be used as a name for buffers created for a room."
                                   :limit (oref room num-msgs-to-load)
                                   :callback (apply-partially callback room))))
 
-(cl-defmethod matrix-room-kill ((room matrix-room))
+(cl-defmethod matrix-room-destroy ((room matrix-room))
   (when-let ((buf (get-buffer (matrix-room-buffer-name room))))
     (kill-buffer buf)))
 

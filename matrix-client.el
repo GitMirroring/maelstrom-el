@@ -28,7 +28,7 @@
 
 (require 'matrix-api)
 
-(declare-function matrix-room-kill "matrix-room.el")
+(declare-function matrix-room-destroy "matrix-room.el")
 (declare-function matrix-room-make-member "matrix-room.el")
 (declare-function matrix-room-handle-events "matrix-room.el")
 (declare-function matrix-room-live-p "matrix-room.el")
@@ -92,7 +92,7 @@
   (message "Handling Client Logout")
   (map-do
    (lambda (_ room)
-     (matrix-room-kill room))
+     (matrix-room-destroy room))
    (oref client rooms))
   (oset client :user-id "")
   (oset client :sync-token nil)
@@ -170,7 +170,9 @@ DATA is an alist with the car as the room name symbol."
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
       (when (matrix-room-live-p room)
-        (matrix-room-handle-events (map-elt room-state 'timeline))))))
+        ;; Also set last-batch
+        (matrix-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
+        (matrix-room-handle-events room (map-nested-elt room-state '(timeline events)))))))
 
 (cl-defmethod matrix-client-room-leave-handler ((client matrix-client) data)
   (let ((room-id (car data))
