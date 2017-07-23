@@ -28,6 +28,7 @@
 
 (require 'matrix-api)
 (require 'matrix-client)
+(require 'matrix-log)
 
 (declare-function matrix-user "matrix-user.el")
 (declare-function matrix-user-display-name "matrix-user.el")
@@ -98,7 +99,7 @@ This is intended to be used as a name for buffers created for a room."
   (oset room :last-batch last-batch))
 
 (cl-defmethod matrix-room-load-events ((room matrix-room))
-  (message "Last Token: %s" (oref room last-batch))
+  (matrix--log-info "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
                     (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk))))))
     (matrix-api-get-room-messages (matrix-room-api room)
@@ -124,7 +125,8 @@ This is intended to be used as a name for buffers created for a room."
                ;; the empty string
                (avatar-url (or (map-elt content 'avatar\_url) ""))
                (name (or (map-elt content 'displayname user-id) user-id))
-               (_ (message "Name: %s, Avatar: %s, ID: %s" name avatar-url user-id))
+               (_ (matrix--log-debug "Creating Member for room %s - Name: %s, Avatar: %s, ID: %s"
+                                     (oref room name) name avatar-url user-id))
                (new-member (matrix-user :room room
                                         :id user-id
                                         :display-name name
