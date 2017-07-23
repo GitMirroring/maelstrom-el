@@ -147,7 +147,8 @@ Repeatedly sends /sync queries."
     (matrix--log-info "Calling Sync Handler")
     ;; DATA contains the response from the server
     ;; Store next_batch
-    (oset client :sync-token (map-elt data 'next_batch))
+    (matrix--log-debug "Setting sync token to %s" (map-elt data 'next\_batch))
+    (oset client :sync-token (map-elt data 'next\_batch))
 
     ;; Parse DATA, calling room-*-handler for each type
     (map-let (join leave invite) (map-elt data 'rooms)
