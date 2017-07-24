@@ -83,4 +83,6 @@
            ('"m.room.avatar"))))
      data)))
 
+(provide 'matrix-lui)
+
 ;;; matrix-lui.el ends here
