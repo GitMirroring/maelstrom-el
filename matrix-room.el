@@ -138,7 +138,7 @@ This is intended to be used as a name for buffers created for a room."
 
 (cl-defmethod matrix-room-deactivate ((room matrix-room) &optional (kill-buf t))
   (when-let ((want-to-kill kill-buf)
-             (buf (matrix-room-buffer)))
+             (buf (matrix-room-buffer room)))
     (kill-buffer buf))
   (oset room :live nil)
   (oset room :last-batch ""))
