@@ -28,6 +28,7 @@
 
 (require 'matrix-client)
 (require 'matrix-room)
+(require 'matrix-user)
 
 (defvar matrix-registered-clients (make-hash-table :test #'equal))
 (defvar matrix-default-client nil)
