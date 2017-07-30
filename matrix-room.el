@@ -96,7 +96,7 @@
   "A description of ROOM, based on its client's name and its name.
 
 This is intended to be used as a name for buffers created for a room."
-  (format "%s - %s" (oref (oref room client) name) (oref room name)))
+  )
 
 (cl-defgeneric matrix-room-handle-events ((room matrix-room) data)
   )
@@ -117,7 +117,8 @@ This is intended to be used as a name for buffers created for a room."
   )
 
 (cl-defmethod matrix-room-buffer-name ((room matrix-room))
-  (matrix-room-description room))
+  "Name of the buffer."
+  (format "*Matrix* - %s - %s" (oref (oref room client) name) (oref room name)))
 
 (cl-defmethod matrix-room-update-last-batch ((room matrix-room) last-batch)
   (oset room :last-batch last-batch))
