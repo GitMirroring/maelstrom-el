@@ -28,6 +28,7 @@
 
 (require 'lui)
 (require 'matrix-log)
+(require 'matrix-room)
 
 (defvar lui-prompt-string "> ")
 
@@ -49,50 +50,19 @@
       (matrix-lui-mode))
     buf))
 
-(cl-defmethod matrix-lui-room-handle-message ((room matrix-lui-room) message)
-  ;; Have to use map-let, since pcase-let won't work with the timestamp
-  (map-let (sender ('origin\_server\_ts ts) content) message
-    (let ((lui-time-stamp-time (seconds-to-time (/ ts 1000.0))))
-      (pcase (map-elt content 'msgtype)
-        ('"m.text"
-         (matrix--log-info "Got Text message")
-         (lui-insert-with-text-properties
-          (concat (matrix-room-fontify-sender room sender) "\n"
-                  (map-elt content 'body)
-                  "\n")
-          'not-tracked-p nil))
-        ('"m.emote")
-        ('"m.notice")
-        ('"m.image")
-        ('"m.file")
-        ('"m.location")
-        ('"m.video")
-        ('"m.audio")))))
+(cl-defmethod matrix-lui-room-handle-basic-message ((room matrix-lui-room) sender timestamp-ms content)
+  (let ((lui-time-stamp-time (seconds-to-time (/ timestamp-ms 1000.0))))
+    (lui-insert-with-text-properties
+     (concat (matrix-room-fontify-sender room sender) "\n"
+             (map-elt content 'body)
+             "\n")
+     'not-tracked-p nil)))
 
-(cl-defmethod matrix-room-handle-events ((room matrix-lui-room) data)
-  (with-current-buffer (oref room :buffer)
-    (seq-do
-     (lambda (event)
-       (map-let (type content sender) event
-         (matrix--log-info "Type: %s" type)
-         (pcase type
-           ('"m.room.message"
-            (matrix-lui-room-handle-message room event))
-           ('"m.room.name")
-           ('"m.room.topic")
-           ('"m.room.avatar"))))
-     data)))
+(cl-defmethod matrix-room-handle-text-message :after ((room matrix-lui-room) sender timestamp-ms content)
+  (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
 
-(cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-lui-room) data)
-  (with-current-buffer (oref room :buffer)
-    (seq-do
-     (lambda (event)
-       (map-let (type content sender) event
-         (matrix--log-info "Ephemeral Event Type: %s" type)
-         (pcase type
-           ('"m.typing"
-            ;; TODO Handle typing notifications
-            )))))))
+(cl-defmethod matrix-room-handle-notice-message :after ((room matrix-lui-room) sender timestamp-ms content)
+  (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
 
 (provide 'matrix-lui)
 
