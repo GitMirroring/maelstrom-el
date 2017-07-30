@@ -101,7 +101,7 @@ This is intended to be used as a name for buffers created for a room."
 (cl-defgeneric matrix-room-handle-events ((room matrix-room) data)
   )
 
-(cl-defmethod matrix-room-animate ((room matrix-room))
+(cl-defmethod matrix-room-activate ((room matrix-room))
   (unless (oref room live)
     (oset room live t)
     (with-current-buffer (matrix-room-make-buffer room)
@@ -191,6 +191,12 @@ This is intended to be used as a name for buffers created for a room."
     (if (string-equal sender-id (matrix-room-user-id room))
         (propertize name 'face 'matrix-self)
       (propertize name 'face 'matrix-others))))
+
+(cl-defmethod matrix-room-switch-to-buffer ((room matrix-room) &optional other-window)
+  (let ((buf (matrix-room-buffer room)))
+    (if other-window
+        (switch-to-buffer-other-window buf)
+      (switch-to-buffer buf))))
 
 (provide 'matrix-room)
 
