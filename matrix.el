@@ -53,6 +53,7 @@
     (when default
       (setq matrix-default-client new-client))))
 
+;;;###autoload
 (defun matrix-login-registered-clients ()
   (interactive)
   (dolist (client (map-values matrix-registered-clients))
