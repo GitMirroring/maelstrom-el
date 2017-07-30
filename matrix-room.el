@@ -92,12 +92,6 @@
 (cl-defmethod matrix-room-send-message ((room matrix-room) message &key (msg-type "m.text"))
   (matrix-api-send-message (matrix-room-api room) (oref room id) message :msg-type msg-type))
 
-(cl-defmethod matrix-room-description ((room matrix-room))
-  "A description of ROOM, based on its client's name and its name.
-
-This is intended to be used as a name for buffers created for a room."
-  )
-
 (cl-defgeneric matrix-room-handle-events ((room matrix-room) data)
   )
 
