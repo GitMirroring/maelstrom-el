@@ -108,6 +108,7 @@
       (oset room buffer (current-buffer))
       (setq matrix-current-room room)
       (add-hook 'kill-buffer-hook 'matrix-kill-current-room nil t)
+      (add-hook 'post-self-insert-hook 'matrix-handle-typing-current-room nil t)
       (matrix-room-load-events room))))
 
 (cl-defgeneric matrix-room-make-buffer ((room matrix-room))
@@ -195,6 +196,50 @@
     (if other-window
         (switch-to-buffer-other-window buf)
       (switch-to-buffer buf))))
+
+;; Typing Notifications
+
+(defvar matrix-room-continue-typing-timer nil)
+(defvar matrix-room-stop-typing-timer nil)
+
+(cl-defmethod matrix-room-send-typing-notification ((room matrix-room) typing &key timeout-ms)
+  (matrix-api-send-typing (matrix-room-api room)
+                          (oref room id)
+                          (oref (oref room client) user-id)
+                          typing
+                          :timeout-ms timeout-ms))
+
+;; TODO Three magic numbers here; all should be configurable
+
+(cl-defmethod matrix-room-stop-typing ((room matrix-room))
+  (matrix--log-debug "Sending stop typing command")
+  (cancel-timer matrix-room-continue-typing-timer)
+  (setq matrix-room-continue-typing-timer nil
+        matrix-room-stop-typing-timer nil)
+  (matrix-room-send-typing-notification room nil))
+
+(cl-defmethod matrix-room--restart-stop-timer ((room matrix-room))
+  (when matrix-room-stop-typing-timer
+    (cancel-timer matrix-room-stop-typing-timer))
+  ;; This isn't an idle timer, because we want it to be sent when the user stops
+  ;; typing, not when they haven't done anything in Emacs.
+  (setq matrix-room-stop-typing-timer
+        (run-at-time 5 nil 'matrix-room-stop-typing room)))
+
+(cl-defmethod matrix-room-start-typing ((room matrix-room))
+  (matrix--log-debug "Sending typing command")
+  (matrix-room-send-typing-notification room t :timeout-ms 30000)
+  (matrix-room--restart-stop-timer room))
+
+(cl-defmethod matrix-room-handle-typing ((room matrix-room))
+  ;; Start the continue typing timer if it's not running
+  (unless matrix-room-continue-typing-timer
+    (setq matrix-room-continue-typing-timer
+          (run-at-time nil 20 'matrix-room-start-typing room)))
+  (matrix-room--restart-stop-timer room))
+
+(defun matrix-handle-typing-current-room ()
+  (matrix-room-handle-typing matrix-current-room))
 
 (provide 'matrix-room)
 

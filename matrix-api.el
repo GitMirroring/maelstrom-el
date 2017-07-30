@@ -381,5 +381,10 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 (cl-defmethod matrix-api-get-room-members ((api matrix-api) room-id)
   (map-elt (matrix-api-get api (format "/rooms/%s/members" room-id)) 'chunk))
 
+(cl-defmethod matrix-api-send-typing ((api matrix-api) room-id user-id typing &key timeout-ms)
+  (matrix-api-put api (format "/rooms/%s/typing/%s" room-id user-id)
+                  :content `(("timeout" . ,timeout-ms)
+                             ("typing"  . ,typing))))
+
 (provide 'matrix-api)
 ;;; matrix-api.el ends here
