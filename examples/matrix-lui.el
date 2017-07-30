@@ -83,6 +83,17 @@
            ('"m.room.avatar"))))
      data)))
 
+(cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-lui-room) data)
+  (with-current-buffer (oref room :buffer)
+    (seq-do
+     (lambda (event)
+       (map-let (type content sender) event
+         (matrix--log-info "Ephemeral Event Type: %s" type)
+         (pcase type
+           ('"m.typing"
+            ;; TODO Handle typing notifications
+            )))))))
+
 (provide 'matrix-lui)
 
 ;;; matrix-lui.el ends here

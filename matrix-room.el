@@ -95,6 +95,9 @@
 (cl-defgeneric matrix-room-handle-events ((room matrix-room) data)
   )
 
+(cl-defgeneric matrix-room-handle-ephemeral-events ((room matrix-room) data)
+  )
+
 (cl-defmethod matrix-room-activate ((room matrix-room))
   (unless (oref room live)
     (oset room live t)

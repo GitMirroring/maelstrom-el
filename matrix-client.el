@@ -178,7 +178,8 @@ DATA is an alist with the car as the room name symbol."
         (matrix--log-debug "Passing room state to room %s; state: %s" room-id room-state)
         ;; Also set last-batch
         (matrix-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
-        (matrix-room-handle-events room (map-nested-elt room-state '(timeline events)))))))
+        (matrix-room-handle-events room (map-nested-elt room-state '(timeline events)))
+        (matrix-room-handle-ephemeral-events room (map-nested-elt room-state '(ephemeral events)))))))
 
 (cl-defmethod matrix-client-room-leave-handler ((client matrix-client) data)
   (let ((room-id (car data)))
