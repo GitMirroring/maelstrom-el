@@ -29,6 +29,7 @@
 (require 'matrix-api)
 (require 'matrix-client)
 (require 'matrix-log)
+(require 'matrix-notifier)
 
 (declare-function matrix-user "matrix-user.el")
 (declare-function matrix-user-display-name "matrix-user.el")
@@ -93,7 +94,7 @@
   (matrix-api-send-message (matrix-room-api room) (oref room id) message :msg-type msg-type))
 
 (cl-defmethod matrix-room-handle-events ((room matrix-room) data)
-  (with-current-buffer (oref room :buffer)
+  (with-current-buffer (matrix-room-buffer room)
     (seq-do
      (lambda (event)
        (map-let (type content) event
@@ -107,13 +108,14 @@
      data)))
 
 (cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-room) data)
-  (with-current-buffer (oref room :buffer)
+  (with-current-buffer (matrix-room-buffer room)
     (seq-do
      (lambda (event)
-       (map-let (type content) event
+       (map-let (type) event
          (matrix--log-info "Ephemeral Event Type: %s" type)
          (pcase type
-           ('"m.typing" (matrix-room-handle-typing-event room event))))))))
+           ('"m.typing" (matrix-room-handle-typing-event room event)))))
+     data)))
 
 (cl-defmethod matrix-room-activate ((room matrix-room))
   (unless (oref room live)
@@ -269,8 +271,8 @@
   (matrix--log-debug "Topic Event in Room %s - %s" (matrix-room-name room) event))
 
 (cl-defmethod matrix-room-handle-avatar-event ((room matrix-room) event)
-  (matrix--log-info "[%s] Got Avatar Event" (matrix-room-avatar room))
-  (matrix--log-debug "Avatar Event in Room %s - %s" (matrix-room-avatar room) event))
+  (matrix--log-info "[%s] Got Avatar Event" (matrix-room-name room))
+  (matrix--log-debug "Avatar Event in Room %s - %s" (matrix-room-name room) event))
 
 (cl-defmethod matrix-room-handle-message-event ((room matrix-room) message)
   (map-let (sender ('origin\_server\_ts ts) content) message
@@ -325,7 +327,13 @@
   (matrix--log-debug "Audio Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
                      (matrix-room-name room) sender timestamp-ms content))
 
+(cl-defmethod matrix-room-handle-typing-event ((room matrix-room) event)
+  (matrix--log-info "Handling Typing Event")
+  (matrix--log-debug "Typing Event in Room %s - Event: %s"
+                     (matrix-room-name room) event))
 
+(cl-defmethod matrix-room-notify ((room matrix-room) text)
+  (matrix-notifier-notify (oref room notifier) text room))
 
 (provide 'matrix-room)
 

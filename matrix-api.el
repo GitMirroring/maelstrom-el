@@ -27,11 +27,11 @@
 ;;; Code:
 
 (require 'eieio-base)
-(require 'request)
 (require 'map)
 (require 'subr-x)
-(require 'json)
 (require 'matrix-log)
+(require 'matrix-transport)
+(require 'json)
 
 (defclass matrix-api ()
   ((base-url :initarg :base-url
@@ -42,6 +42,9 @@
                  :type string
                  :initform ""
                  :documentation "Matrix access token (access_token)")
+   (tport :initarg :tport
+          :initform nil
+          :documentation "Transport to communicate with a homeserver.")
    (txn-id :initarg :txn-id
            :initform 1
            :type integer
@@ -72,16 +75,6 @@
   (ignore api)
   (matrix--log-error (error-message-string error-thrown)))
 
-;; Attempt at using simple url-retrieve to remove request dependency
-;; (cl-defmethod matrix-api-url-retrieve ((api matrix-api) method path
-;;                                        &key query-params content headers
-;;                                        (api-path "/_matrix/client/r0") callback)
-;;   (let* ((url-request-extra-headers (cons '("Content-Type" . "application/json") headers))
-;;          (url-request-data (json-encode content))
-;;          (url-request-method (upcase method)))
-;;     ;; TODO Handle parsing the response and query parameters
-;;     (url-retrieve (matrix-api-create-endpoint api api-path path) callback)))
-
 (cl-defmethod matrix-api-request ((api matrix-api) method path
                                   &key query-params content headers
                                   (api-path "/_matrix/client/r0") callback)
@@ -93,30 +86,23 @@
                      (matrix-api-query-params api query-params)
                      content
                      headers)
-  (request (matrix-api-create-endpoint api api-path path)
-           :type (upcase method)
-           :params (matrix-api-query-params api query-params)
-           :sync (not callback)
-           :parser 'json-read
-           :data content
-           :headers headers
-           :error (apply-partially #'matrix-api-error-handler api)
-           :success callback))
+  (matrix-transport-send (oref api tport) method
+                         (matrix-api-create-endpoint api api-path path)
+                         :query-params (matrix-api-query-params api query-params)
+                         :content content
+                         :headers headers
+                         :callback callback))
 
 (cl-defmethod matrix-api-get ((api matrix-api) path &key query-params callback (api-path "/_matrix/client/r0"))
-  (let ((resp (matrix-api-request api "GET" path
-                             :query-params query-params
-                             :callback callback
-                             :api-path api-path)))
-    (if callback
-        resp
-      ;; Don't process this if a callback was specified
-      (request-response-data resp))))
+  (matrix-api-request api "GET" path
+                      :query-params query-params
+                      :callback callback
+                      :api-path api-path))
 
-(cl-defmethod matrix-api-default-callback ((api matrix-api) &key data response)
+(cl-defmethod matrix-api-default-callback ((api matrix-api) data)
   ;; Ignore this for now, but it might be used later.
   (ignore api)
-  (matrix--log-debug "Result of PUT/POST: data=%s, response=%s" data response))
+  (matrix--log-debug "Result of PUT/POST: data=%s" data))
 
 (cl-defmethod matrix-api-put ((api matrix-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'matrix-api-default-callback api)))
@@ -142,7 +128,7 @@
 LOGIN-TYPE is the value for the `type' key.
 ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((cb (cl-function
-             (lambda (api callback &key data &allow-other-keys)
+             (lambda (api callback data)
                (when-let ((token (map-elt data 'access_token)))
                  (message "Got access token")
                  (oset api :access-token token)
@@ -159,13 +145,13 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod matrix-api-logout ((api matrix-api) &key callback)
   (let ((cb (cl-function
-             (lambda (api callback &key error-thrown &allow-other-keys)
-               (unless error-thrown
-                 (matrix--log-info "Logged out")
-                 (matrix-api-reset-state api)
-                 (when callback (funcall callback api)))))))
+             (lambda (api callback data)
+               (ignore data)
+               (matrix--log-info "Logged out")
+               (matrix-api-reset-state api)
+               (when callback (funcall callback api))))))
     (matrix-api-post api "/logout"
-                            :callback (apply-partially cb api callback))))
+                     :callback (apply-partially cb api callback))))
 
 ;; TODO Handle failure (sync timeout)
 
@@ -256,7 +242,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                   ("dir"    . ,direction)
                   ("limit"  . ,limit)))
         (cb (cl-function
-             (lambda (callback &key data &allow-other-keys)
+             (lambda (callback data)
                (when callback
                  (funcall callback data))))))
     (when to (map-put params "to" to))

@@ -39,15 +39,32 @@
   :group 'applications)
 
 (cl-defun matrix-register-client (&key name default base-url username
-                                       (room-factory 'matrix-room)
+                                       room-type
+                                       room-settings
                                        (sync-interval 100)
-                                       (room-event-handling nil))
-  (let* ((new-api (matrix-api :base-url base-url))
+                                       (room-event-handling nil)
+                                       notifier-type
+                                       notifier-settings
+                                       notifier-extra-settings
+                                       transport-type
+                                       transport-settings)
+  (unless notifier-type
+    (error "Must specify a notifier type"))
+  (unless transport-type
+    (error "Must specify a transport type"))
+  (unless room-type
+    (error "Must specify a room type"))
+  (let* ((new-transport (apply transport-type transport-settings))
+         (new-notifier (apply notifier-type :extra-settings notifier-extra-settings notifier-settings))
+         (new-api (matrix-api :base-url base-url
+                              :tport new-transport))
          (new-client (matrix-client :name name
                                     :api new-api
                                     :username username
-                                    :room-factory room-factory
+                                    :room-factory room-type
+                                    :room-settings room-settings
                                     :room-event-handling room-event-handling
+                                    :notifier new-notifier
                                     :sync-interval sync-interval)))
     (map-put matrix-registered-clients name new-client)
     (when default

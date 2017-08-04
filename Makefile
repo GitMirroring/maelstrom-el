@@ -21,16 +21,25 @@ include defaults.mk
 # Load local definitions
 include local.mk
 
-EMACS=emacs --batch -L $(request_path) -L $(log4e_path)
-ALLSRC=matrix-log.el matrix-api.el matrix-client.el matrix-room.el matrix-user.el matrix.el
+ALLSRC=matrix-log.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
 SOURCE=$(ALLSRC)
 TARGET=$(patsubst %.el,%.elc,$(SOURCE))
+SUBS=transports notifiers rooms
 
 .PHONY: clean local.mk help
 
-all: $(TARGET)
+all: $(TARGET) $(SUBS)
 
-compile: $(TARGET)
+compile: $(TARGET) $(SUBS)
+
+transports:
+	make -C transports
+
+notifiers:
+	make -C notifiers
+
+rooms:
+	make -C rooms
 
 %.elc: %.el
 	@$(EMACS) \
@@ -43,9 +52,13 @@ matrix-client.elc: matrix-api.elc
 matrix-room.elc: matrix-client.elc
 matrix-user.elc: matrix-room.elc
 matrix.elc: matrix-client.elc matrix-room.elc
+matrix-notifier.elc: matrix-log.elc
+matrix-transport.elc: matrix-log.elc
 
 autoloads: matrix-autoloads.el
 
+# Intentionally don't check subdirs for autoloads, because none of them should
+# be generating any.
 matrix-autoloads.el:
 	@$(EMACS) \
 	--eval "(require 'package)" \

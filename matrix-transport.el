@@ -1,0 +1,45 @@
+;;; matrix-transport.el --- Transports -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2017 Ian Dunn
+
+;; Author: Ian Dunn <dunni@gnu.org>
+;; Maintainer: Ian Dunn <dunni@gnu.org>
+;; Keywords: application
+;; Package-Requires: ((emacs "25.1") (request "0.1"))
+;; Version: 0.1
+
+;; This file is NOT part of GNU Emacs.
+
+;; This program is free software; you can redistribute it and/or modify it under
+;; the terms of the GNU General Public License as published by the Free Software
+;; Foundation; either version 3, or (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful, but WITHOUT
+;; ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+;; FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+;; details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;;; Code:
+
+(require 'eieio-base)
+
+(defclass matrix-transport ()
+  ())
+
+;; TODO Unify the callbacks
+;; Only pass the json-decoded data
+
+(cl-defgeneric matrix-transport-send ((tport matrix-transport) method path
+                                      &key query-params content headers
+                                      (api-path "/_matrix/client/r0")
+                                      callback)
+  )
+
+(provide 'matrix-transport)
+
+;;; matrix-transport.el ends here

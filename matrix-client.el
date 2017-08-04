@@ -28,10 +28,12 @@
 
 (require 'matrix-api)
 (require 'matrix-log)
+(require 'auth-source)
 
 (declare-function matrix-room-destroy "matrix-room.el")
 (declare-function matrix-room-make-member "matrix-room.el")
 (declare-function matrix-room-handle-events "matrix-room.el")
+(declare-function matrix-room-handle-ephemeral-events "matrix-room.el")
 (declare-function matrix-room-live-p "matrix-room.el")
 (declare-function matrix-room-name "matrix-room.el")
 (declare-function matrix-room-update-last-batch "matrix-room.el")
@@ -55,6 +57,10 @@
    (room-factory :initarg :room-factory
                  :initform #'matrix-room
                  :type function)
+   (room-settings :initarg :room-settings
+                  :type list
+                  :documentation "Additional settings to pass to newly created rooms.")
+   (notifier :initarg :notifier)
    (sync-interval :initarg :sync-interval
                   :type integer
                   :initarg 100
@@ -115,19 +121,21 @@
    state-list))
 
 ;; TODO This should probably be called "add-room"
-(cl-defmethod matrix-client-make-room ((client matrix-client) room-id data)
+(cl-defmethod matrix-client-add-room ((client matrix-client) room-id data)
   ;; data is a "Joined Room" object (see Matrix doc for details)
   (matrix--log-info "Making room for %s" room-id)
   (let* ((state (map-nested-elt data '(state events)))
          (name (map-nested-elt (matrix--get-data-from-state state "m.room.name") '(content name) (symbol-name room-id)))
          (aliases (map-nested-elt (matrix--get-data-from-state state "m.room.aliases") '(content aliases)))
          (members (matrix--get-multiple-from-state state "m.room.member"))
-         (new-room (funcall (oref client room-factory)
-                            :client client
-                            :id room-id
-                            :name name
-                            :members members
-                            :aliases aliases)))
+         (new-room (apply (oref client room-factory)
+                          :client client
+                          :id room-id
+                          :name name
+                          :members members
+                          :aliases aliases
+                          :notifier (oref client notifier)
+                          (oref client room-settings))))
     (matrix--log-debug "Members: %s" members)
     ;; Add the members to the new room
     (seq-do (lambda (member) (matrix-room-make-member new-room member)) members)
@@ -170,7 +178,7 @@ DATA is an alist with the car as the room name symbol."
         (room-state (cdr data)))
     (matrix--log-info "Handling Join for %s" room-id)
     (unless (map-contains-key (oref client rooms) room-id)
-      (matrix-client-make-room client room-id room-state))
+      (matrix-client-add-room client room-id room-state))
 
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
@@ -203,7 +211,7 @@ DATA is an alist with the car as the room name symbol."
     ;; Ignore invitations to joined rooms
     (when (and (not (map-contains-key (oref client rooms) room-id))
                (yes-or-no-p "Received invitation to room %s.  Would you like to join?" name))
-      (matrix-client-make-room client room-id room-state))))
+      (matrix-client-add-room client room-id room-state))))
 
 (cl-defmethod matrix-client-room-names ((client matrix-client))
   (mapcar

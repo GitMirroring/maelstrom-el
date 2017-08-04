@@ -15,14 +15,24 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-emacs = emacs
+emacs = $(shell which emacs)
 
-prefix = /usr/share
+PREFIX = /usr/share
 
-request_path = $(prefix)/emacs/site-lisp/request
+REQUEST_PATH = $(PREFIX)/emacs/site-lisp/request
 
-log4e_path = $(prefix)/emacs/site-lisp/log4e
+LOG4E_PATH = $(PREFIX)/emacs/site-lisp/log4e
 
-info_dir = $(prefix)/info
+ALERT_PATH = $(PREFIX)/emacs/site-lisp/alert
 
-lisp_dir = $(prefix)/emacs/site-lisp/
+LUI_PATH = $(PREFIX)/emacs/site-lisp/circe
+
+INFO_DIR = $(PREFIX)/info
+
+LISP_DIR = $(PREFIX)/emacs/site-lisp/
+
+EMACS = $(emacs) --batch \
+	-L $(REQUEST_PATH) \
+	-L $(LOG4E_PATH) \
+	-L $(ALERT_PATH) \
+	-L $(LUI_PATH)
