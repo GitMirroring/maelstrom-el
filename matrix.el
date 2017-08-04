@@ -48,12 +48,15 @@
                                        notifier-extra-settings
                                        transport-type
                                        transport-settings)
-  (unless notifier-type
-    (error "Must specify a notifier type"))
-  (unless transport-type
-    (error "Must specify a transport type"))
-  (unless room-type
-    (error "Must specify a room type"))
+  (unless (and notifier-type
+               (require notifier-type nil t))
+    (error "Must specify a valid notifier type"))
+  (unless (and transport-type
+               (require transport-type nil t))
+    (error "Must specify a valid transport type"))
+  (unless (and room-type
+               (require room-type nil t))
+    (error "Must specify a valid room type"))
   (let* ((new-transport (apply transport-type transport-settings))
          (new-notifier (apply notifier-type :extra-settings notifier-extra-settings notifier-settings))
          (new-api (matrix-api :base-url base-url
