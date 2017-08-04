@@ -1,4 +1,4 @@
-;;; matrix-lui.el --- Implementation using LUI -*- lexical-binding: t; -*-
+;;; matrix-lui-room.el --- Implementation using LUI -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -64,6 +64,6 @@
 (cl-defmethod matrix-room-handle-notice-message :after ((room matrix-lui-room) sender timestamp-ms content)
   (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
 
-(provide 'matrix-lui)
+(provide 'matrix-lui-room)
 
-;;; matrix-lui.el ends here
+;;; matrix-lui-room.el ends here

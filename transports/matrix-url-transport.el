@@ -54,8 +54,8 @@
 
 (defun matrix--url-encode-param (param-cons)
   (format "%s=%s"
-          (url-hexify-string (car param-cons))
-          (url-hexify-string (cdr param-cons))))
+          (url-hexify-string (format "%s" (car param-cons)))
+          (url-hexify-string (format "%s" (cdr param-cons)))))
 
 (cl-defmethod matrix-transport-send ((tport matrix-url-transport) method path &key query-params content headers callback)
   (let* ((url-request-extra-headers headers)
@@ -65,7 +65,7 @@
          (url (concat path "?" param-string))
          (sync (not callback)))
     (if (not sync)
-        (url-retrieve url 'matrix--url-retrieve-callback tport callback)
+        (url-retrieve url 'matrix--url-retrieve-callback (list tport callback))
       (when-let ((buf (url-retrieve-synchronously url t nil (oref tport timeout))))
         (with-current-buffer buf
           (matrix-url-transport-parse-response tport))))))

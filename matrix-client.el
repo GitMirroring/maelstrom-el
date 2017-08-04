@@ -151,14 +151,14 @@ Repeatedly sends /sync queries."
                      (apply-partially #'matrix-client-sync-handler client)
                      :since sync-token)))
 
-(cl-defmethod matrix-client-sync-handler ((client matrix-client)
-                                          &key data &allow-other-keys)
+(cl-defmethod matrix-client-sync-handler ((client matrix-client) data)
   (unless (string-empty-p (oref client user-id))
     (matrix--log-info "Calling Sync Handler")
     ;; DATA contains the response from the server
     ;; Store next_batch
     (matrix--log-debug "Setting sync token to %s" (map-elt data 'next\_batch))
     (oset client :sync-token (map-elt data 'next\_batch))
+    (matrix--log-debug "Got sync data %s" data)
 
     ;; Parse DATA, calling room-*-handler for each type
     (map-let (join leave invite) (map-elt data 'rooms)

@@ -78,6 +78,8 @@
                :initform "")
    (buffer :initarg :buffer
            :initform nil)
+   (notifier :initarg :notifier
+             :type matrix-notifier)
    ;; Default chosen at random
    (num-msgs-to-load :initarg :num-msgs-to-load
                      :type integer
@@ -143,6 +145,7 @@
 (cl-defmethod matrix-room-load-events ((room matrix-room))
   (matrix--log-info "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
+                    (matrix-room-update-last-batch room (map-elt data 'end))
                     (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk))))))
     (matrix-api-get-room-messages (matrix-room-api room)
                                   (oref room id)

@@ -38,6 +38,9 @@
   (when callback
     (funcall callback data)))
 
+(defun matrix-request-error-handler (&key error-thrown &allow-other-keys)
+  (matrix--log-error (error-message-string error-thrown)))
+
 (cl-defmethod matrix-transport-send ((tport matrix-request-transport) method path
                                      &key query-params content headers callback)
   (ignore tport)
@@ -49,7 +52,7 @@
                :parser 'json-read
                :data content
                :headers headers
-               :error ;; TODO
+               ;; :error #'matrix-request-error-handler
                :success (apply-partially #'matrix-transport--request-callback callback))))
     ;; Don't process resp if a callback was specified
     (if callback
