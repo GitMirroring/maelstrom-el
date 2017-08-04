@@ -97,6 +97,7 @@
 
 (cl-defmethod matrix-room-handle-events ((room matrix-room) data)
   (with-current-buffer (matrix-room-buffer room)
+    (matrix-room-pre-handle-events room)
     (seq-do
      (lambda (event)
        (map-let (type content) event
@@ -107,7 +108,8 @@
            ('"m.room.name" (matrix-room-handle-name-event room event))
            ('"m.room.topic" (matrix-room-handle-topic-event room event))
            ('"m.room.avatar" (matrix-room-handle-avatar-event room event)))))
-     data)))
+     data)
+    (matrix-room-post-handle-events room)))
 
 (cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-room) data)
   (with-current-buffer (matrix-room-buffer room)
@@ -123,16 +125,20 @@
   (unless (oref room live)
     (oset room live t)
     (with-current-buffer (matrix-room-make-buffer room)
-      ;; HACK We shouldn't need to disable font-lock, but some interfaces (LUI)
-      ;; won't work without it.
-      (font-lock-mode -1)
       (oset room buffer (current-buffer))
       (setq matrix-current-room room)
       (add-hook 'kill-buffer-hook 'matrix-kill-current-room nil t)
       (add-hook 'post-self-insert-hook 'matrix-handle-typing-current-room nil t)
-      (matrix-room-load-events room))))
+      (matrix-room-load-events room)
+      (goto-char (point-max)))))
 
 (cl-defgeneric matrix-room-make-buffer ((room matrix-room))
+  )
+
+(cl-defmethod matrix-room-pre-handle-events ((room matrix-room))
+  )
+
+(cl-defmethod matrix-room-post-handle-events ((room matrix-room))
   )
 
 (cl-defmethod matrix-room-buffer-name ((room matrix-room))
@@ -142,17 +148,22 @@
 (cl-defmethod matrix-room-update-last-batch ((room matrix-room) last-batch)
   (oset room :last-batch last-batch))
 
-(cl-defmethod matrix-room-load-events ((room matrix-room))
+(cl-defmethod matrix-room-load-events ((room matrix-room) &optional num-msgs-to-load)
   (matrix--log-info "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
                     (matrix-room-update-last-batch room (map-elt data 'end))
-                    (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk))))))
+                    (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk)))))
+        (num-msgs (or num-msgs-to-load (oref room num-msgs-to-load))))
     (matrix-api-get-room-messages (matrix-room-api room)
                                   (oref room id)
                                   (oref room last-batch)
                                   "b"
-                                  :limit (oref room num-msgs-to-load)
+                                  :limit num-msgs
                                   :callback (apply-partially callback room))))
+
+(defun matrix-room-load-message-for-current-room (num-msgs)
+  (interactive "NNumber of Messages to Load:")
+  (matrix-room-load-events matrix-current-room num-msgs))
 
 (cl-defmethod matrix-room-buffer ((room matrix-room))
   (get-buffer (matrix-room-buffer-name room)))

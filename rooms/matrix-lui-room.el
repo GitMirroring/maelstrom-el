@@ -42,12 +42,15 @@
   (setq lui-input-function 'matrix-send-to-current-room))
 
 (defclass matrix-lui-room (matrix-room)
-  ())
+  ((old-marker :initarg :old-marker
+               :type marker)))
 
 (cl-defmethod matrix-room-make-buffer ((room matrix-lui-room))
   (let ((buf (get-buffer-create (matrix-room-buffer-name room))))
     (with-current-buffer buf
-      (matrix-lui-mode))
+      (matrix-lui-mode)
+      ;; TODO Slack and Circe don't need to do this, but we do?
+      (font-lock-mode -1))
     buf))
 
 (cl-defmethod matrix-lui-room-handle-basic-message ((room matrix-lui-room) sender timestamp-ms content)
@@ -63,6 +66,13 @@
 
 (cl-defmethod matrix-room-handle-notice-message :after ((room matrix-lui-room) sender timestamp-ms content)
   (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
+
+(cl-defmethod matrix-room-pre-handle-events ((room matrix-lui-room))
+  (oset room :old-marker lui-output-marker)
+  (set-marker lui-output-marker (point-min)))
+
+(cl-defmethod matrix-room-post-handle-events ((room matrix-lui-room))
+  (setq lui-output-marker (oref room old-marker)))
 
 (provide 'matrix-lui-room)
 
