@@ -27,8 +27,9 @@
 ;;; Code:
 
 (require 'eieio-base)
+(require 'matrix-logger)
 
-(defclass matrix-transport ()
+(defclass matrix-transport (matrix-logged)
   ())
 
 ;; TODO Unify the callbacks

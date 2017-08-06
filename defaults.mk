@@ -21,8 +21,6 @@ PREFIX = /usr/share
 
 REQUEST_PATH = $(PREFIX)/emacs/site-lisp/request
 
-LOG4E_PATH = $(PREFIX)/emacs/site-lisp/log4e
-
 ALERT_PATH = $(PREFIX)/emacs/site-lisp/alert
 
 LUI_PATH = $(PREFIX)/emacs/site-lisp/circe
@@ -33,6 +31,5 @@ LISP_DIR = $(PREFIX)/emacs/site-lisp/
 
 EMACS = $(emacs) --batch \
 	-L $(REQUEST_PATH) \
-	-L $(LOG4E_PATH) \
 	-L $(ALERT_PATH) \
 	-L $(LUI_PATH)

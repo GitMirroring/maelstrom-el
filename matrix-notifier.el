@@ -27,8 +27,9 @@
 ;;; Code:
 
 (require 'eieio-base)
+(require 'matrix-logger)
 
-(defclass matrix-notifier ()
+(defclass matrix-notifier (matrix-logged)
   ((extra-settings :initarg :extra-settings
                    :initform nil
                    :type list

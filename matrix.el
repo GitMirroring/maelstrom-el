@@ -47,7 +47,10 @@
                                        notifier-settings
                                        notifier-extra-settings
                                        transport-type
-                                       transport-settings)
+                                       transport-settings
+                                       (logged-levels matrix-default-logged-levels)
+                                       (log-format (oref-default matrix-logger log-format))
+                                       (log-time-format (oref-default matrix-logger time-format)))
   (unless (and notifier-type
                (require notifier-type nil t))
     (error "Must specify a valid notifier type"))
@@ -57,12 +60,25 @@
   (unless (and room-type
                (require room-type nil t))
     (error "Must specify a valid room type"))
-  (let* ((new-transport (apply transport-type transport-settings))
-         (new-notifier (apply notifier-type :extra-settings notifier-extra-settings notifier-settings))
+  (let* ((new-logger (matrix-logger
+                      :logged-levels logged-levels
+                      :log-buffer-name (format "%s - %s"
+                                               matrix-log-buffer-prefix
+                                               name)
+                      :log-format log-format
+                      :time-format log-time-format))
+         (new-transport (apply transport-type
+                               :logger new-logger
+                               transport-settings))
+         (new-notifier (apply notifier-type
+                              :logger new-logger
+                              :extra-settings notifier-extra-settings notifier-settings))
          (new-api (matrix-api :base-url base-url
+                              :logger new-logger
                               :tport new-transport))
          (new-client (matrix-client :name name
                                     :api new-api
+                                    :logger new-logger
                                     :username username
                                     :room-factory room-type
                                     :room-settings room-settings

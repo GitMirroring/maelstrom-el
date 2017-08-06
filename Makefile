@@ -21,7 +21,7 @@ include defaults.mk
 # Load local definitions
 include local.mk
 
-ALLSRC=matrix-log.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
+ALLSRC=matrix-logger.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
 SOURCE=$(ALLSRC)
 TARGET=$(patsubst %.el,%.elc,$(SOURCE))
 SUBS=transports notifiers rooms
@@ -46,14 +46,14 @@ rooms:
 	-L "." \
 	-f batch-byte-compile $<
 
-matrix-log.elc:
-matrix-api.elc: matrix-log.elc
-matrix-client.elc: matrix-api.elc
-matrix-room.elc: matrix-client.elc
-matrix-user.elc: matrix-room.elc
-matrix.elc: matrix-client.elc matrix-room.elc
-matrix-notifier.elc: matrix-log.elc
-matrix-transport.elc: matrix-log.elc
+matrix-logger.elc:
+matrix-api.elc: matrix-logger.elc
+matrix-client.elc: matrix-logger.elc matrix-api.elc
+matrix-room.elc: matrix-logger.elc matrix-client.elc
+matrix-user.elc: matrix-logger.elc matrix-room.elc
+matrix.elc: matrix-logger.elc matrix-client.elc matrix-room.elc
+matrix-notifier.elc: matrix-logger.elc
+matrix-transport.elc: matrix-logger.elc
 
 autoloads: matrix-autoloads.el
 

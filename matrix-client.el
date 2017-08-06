@@ -27,7 +27,7 @@
 ;;; Code:
 
 (require 'matrix-api)
-(require 'matrix-log)
+(require 'matrix-logger)
 (require 'auth-source)
 
 (declare-function matrix-room-destroy "matrix-room.el")
@@ -38,7 +38,7 @@
 (declare-function matrix-room-name "matrix-room.el")
 (declare-function matrix-room-update-last-batch "matrix-room.el")
 
-(defclass matrix-client ()
+(defclass matrix-client (matrix-logged)
   ((api :initarg :api
         :type matrix-api)
    (name :initarg :name
@@ -89,7 +89,7 @@
 
 ;; Second argument is API, which we don't need
 (cl-defmethod matrix-client-handle-login ((client matrix-client) _ data)
-  (matrix--log-info "Handling Client Login")
+  (matrix-log-info client "Handling Client Login")
   (oset client :user-id (map-elt data 'user\_id))
   ;; Start the sync driver
   (matrix-client-sync-driver client))
@@ -99,7 +99,7 @@
                      :callback (apply-partially 'matrix-client-handle-logout client)))
 
 (cl-defmethod matrix-client-handle-logout ((client matrix-client) _)
-  (matrix--log-info "Handling Client Logout")
+  (matrix-log-info client "Handling Client Logout")
   (map-do
    (lambda (_ room)
      (matrix-room-destroy room))
@@ -123,7 +123,7 @@
 ;; TODO This should probably be called "add-room"
 (cl-defmethod matrix-client-add-room ((client matrix-client) room-id data)
   ;; data is a "Joined Room" object (see Matrix doc for details)
-  (matrix--log-info "Making room for %s" room-id)
+  (matrix-log-info client "Making room for %s" room-id)
   (let* ((state (map-nested-elt data '(state events)))
          (name (map-nested-elt (matrix--get-data-from-state state "m.room.name") '(content name) (symbol-name room-id)))
          (aliases (map-nested-elt (matrix--get-data-from-state state "m.room.aliases") '(content aliases)))
@@ -135,12 +135,13 @@
                           :members members
                           :aliases aliases
                           :notifier (oref client notifier)
+                          :logger (oref client logger)
                           (oref client room-settings))))
-    (matrix--log-debug "Members: %s" members)
+    (matrix-log-debug "Members: %s" members)
     ;; Add the members to the new room
     (seq-do (lambda (member) (matrix-room-make-member new-room member)) members)
     (map-put (oref client rooms) room-id new-room))
-  (matrix--log-info "Finished making room for %s" room-id))
+  (matrix-log-info client "Finished making room for %s" room-id))
 
 (cl-defmethod matrix-client-sync-driver ((client matrix-client))
   "Drives sync requests.
@@ -153,12 +154,12 @@ Repeatedly sends /sync queries."
 
 (cl-defmethod matrix-client-sync-handler ((client matrix-client) data)
   (unless (string-empty-p (oref client user-id))
-    (matrix--log-info "Calling Sync Handler")
+    (matrix-log-info client "Calling Sync Handler")
     ;; DATA contains the response from the server
     ;; Store next_batch
-    (matrix--log-debug "Setting sync token to %s" (map-elt data 'next\_batch))
+    (matrix-log-debug "Setting sync token to %s" (map-elt data 'next\_batch))
     (oset client :sync-token (map-elt data 'next\_batch))
-    (matrix--log-debug "Got sync data %s" data)
+    (matrix-log-debug "Got sync data %s" data)
 
     ;; Parse DATA, calling room-*-handler for each type
     (map-let (join leave invite) (map-elt data 'rooms)
@@ -176,14 +177,14 @@ Repeatedly sends /sync queries."
 DATA is an alist with the car as the room name symbol."
   (let ((room-id (car data))
         (room-state (cdr data)))
-    (matrix--log-info "Handling Join for %s" room-id)
+    (matrix-log-info client "Handling Join for %s" room-id)
     (unless (map-contains-key (oref client rooms) room-id)
       (matrix-client-add-room client room-id room-state))
 
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
       (when (matrix-room-live-p room)
-        (matrix--log-debug "Passing room state to room %s; state: %s" room-id room-state)
+        (matrix-log-debug "Passing room state to room %s; state: %s" room-id room-state)
         ;; Also set last-batch
         (matrix-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
         (matrix-room-handle-events room (map-nested-elt room-state '(timeline events)))
@@ -191,10 +192,10 @@ DATA is an alist with the car as the room name symbol."
 
 (cl-defmethod matrix-client-room-leave-handler ((client matrix-client) data)
   (let ((room-id (car data)))
-    (matrix--log-info "Handling Leave for %s" room-id)
+    (matrix-log-info client "Handling Leave for %s" room-id)
     ;; Ignore invitations to joined rooms
     (when-let ((room (map-elt (oref client rooms) room-id)))
-      (matrix--log-info "Leaving Room %s" (matrix-room-name room))
+      (matrix-log-info client "Leaving Room %s" (matrix-room-name room))
       ;; Delete the room, along with its buffer
       (matrix-room-destroy room)
       ;; Clear it from CLIENT
@@ -207,7 +208,7 @@ DATA is an alist with the car as the room name symbol."
          (name (map-nested-elt (matrix--get-data-from-state room-state "m.room.name")
                                '(content name)
                                (symbol-name room-id))))
-    (matrix--log-info "Handling Invite for %s" name)
+    (matrix-log-info client "Handling Invite for %s" name)
     ;; Ignore invitations to joined rooms
     (when (and (not (map-contains-key (oref client rooms) room-id))
                (yes-or-no-p "Received invitation to room %s.  Would you like to join?" name))

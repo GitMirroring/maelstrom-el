@@ -29,11 +29,11 @@
 (require 'eieio-base)
 (require 'map)
 (require 'subr-x)
-(require 'matrix-log)
 (require 'matrix-transport)
 (require 'json)
+(require 'matrix-logger)
 
-(defclass matrix-api ()
+(defclass matrix-api (matrix-logged)
   ((base-url :initarg :base-url
              :initform  "https://matrix.org"
              :type string
@@ -73,7 +73,7 @@
 (cl-defmethod matrix-api-error-handler ((api matrix-api) &key error-thrown &allow-other-keys)
   ;; Ignore this for now, but it might be used later.
   (ignore api)
-  (matrix--log-error (error-message-string error-thrown)))
+  (matrix-log-error api (error-message-string error-thrown)))
 
 (cl-defmethod matrix-api-request ((api matrix-api) method path
                                   &key query-params content headers
@@ -81,11 +81,12 @@
   (unless (assoc "Content-Type" headers)
     (map-put headers "Content-Type" "application/json")
     (setq content (json-encode content)))
-  (matrix--log-debug "Parameters - type: %s, params: %s, content: %s, headers: %s"
-                     (upcase method)
-                     (matrix-api-query-params api query-params)
-                     content
-                     headers)
+  (matrix-log-debug api
+                    "Parameters - type: %s, params: %s, content: %s, headers: %s"
+                    (upcase method)
+                    (matrix-api-query-params api query-params)
+                    content
+                    headers)
   (matrix-transport-send (oref api tport) method
                          (matrix-api-create-endpoint api api-path path)
                          :query-params (matrix-api-query-params api query-params)
@@ -102,25 +103,25 @@
 (cl-defmethod matrix-api-default-callback ((api matrix-api) data)
   ;; Ignore this for now, but it might be used later.
   (ignore api)
-  (matrix--log-debug "Result of PUT/POST: data=%s" data))
+  (matrix-log-debug api "Result of PUT/POST: data=%s" data))
 
 (cl-defmethod matrix-api-put ((api matrix-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'matrix-api-default-callback api)))
   (matrix-api-request api "PUT" path
-                          :query-params query-params
-                          :content content
-                          :callback callback
-                          :api-path api-path
-                          :headers headers))
+                      :query-params query-params
+                      :content content
+                      :callback callback
+                      :api-path api-path
+                      :headers headers))
 
 (cl-defmethod matrix-api-post ((api matrix-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'matrix-api-default-callback api)))
   (matrix-api-request api "POST" path
-                          :query-params query-params
-                          :callback callback
-                          :content content
-                          :api-path api-path
-                          :headers headers))
+                      :query-params query-params
+                      :callback callback
+                      :content content
+                      :api-path api-path
+                      :headers headers))
 
 (cl-defmethod matrix-api-login ((api matrix-api) login-type arg-list &key callback)
   "Attempt to log in to the Matrix homeserver.
@@ -134,20 +135,20 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                  (oset api :access-token token)
                  (when callback (funcall callback api data)))))))
     (matrix-api-post api "/login"
-                            :content (cons `("type" . ,login-type) arg-list)
-                            :callback (apply-partially cb api callback))))
+                     :content (cons `("type" . ,login-type) arg-list)
+                     :callback (apply-partially cb api callback))))
 
 (cl-defmethod matrix-api-login-password ((api matrix-api) username password &key callback)
   (matrix-api-login api "m.login.password"
-                           `(("user"     . ,username)
-                             ("password" . ,password))
-                           :callback callback))
+                    `(("user"     . ,username)
+                      ("password" . ,password))
+                    :callback callback))
 
 (cl-defmethod matrix-api-logout ((api matrix-api) &key callback)
   (let ((cb (cl-function
              (lambda (api callback data)
                (ignore data)
-               (matrix--log-info "Logged out")
+               (matrix-log-info api "Logged out")
                (matrix-api-reset-state api)
                (when callback (funcall callback api))))))
     (matrix-api-post api "/logout"
@@ -167,8 +168,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when set-presence
       (map-put query-params "set_presence" set-presence))
     (matrix-api-get api "/sync"
-                           :query-params query-params
-                           :callback callback)))
+                    :query-params query-params
+                    :callback callback)))
 
 ;; TODO Handle Responses for each of these; return it to the user or run a callback
 (cl-defmethod matrix-api-create-room ((api matrix-api) &key room-id public invitees)
@@ -190,8 +191,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when timestamp
       (map-put query-params "ts" timestamp))
     (matrix-api-put api path
-      :content content
-      :query-params query-params)))
+                    :content content
+                    :query-params query-params)))
 
 ;; NOTE In general, we shouldn't need to set timestamp manually
 ;;      Would help to have it documented, nonetheless
@@ -203,8 +204,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when timestamp
       (map-put query-params "ts" timestamp))
     (matrix-api-put api path
-      :content content
-      :query-params query-params)))
+                    :content content
+                    :query-params query-params)))
 
 (cl-defmethod matrix-api-send-message ((api matrix-api) room-id body &key (msg-type "m.text") timestamp)
   (let ((final-content `(("msgtype" . ,msg-type)
@@ -247,8 +248,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                  (funcall callback data))))))
     (when to (map-put params "to" to))
     (matrix-api-get api (format "/rooms/%s/messages" room-id)
-                           :query-params params
-                           :callback (apply-partially cb callback))))
+                    :query-params params
+                    :callback (apply-partially cb callback))))
 
 (cl-defmethod matrix-api-get-room-name ((api matrix-api) room-id)
   (map-elt (matrix-api-get api (format "/rooms/%s/state/m.room.name" room-id)) 'name))
@@ -286,19 +287,19 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when-let (avatar-url (map-elt profile 'avatar-url))
       (map-put body "avatar_url" avatar-url))
     (matrix-api-send-state-event api room-id "m.room.member" body
-                                        :state-key user-id
-                                        :timestamp timestamp)))
+                                 :state-key user-id
+                                 :timestamp timestamp)))
 
 (cl-defmethod matrix-api-ban-user ((api matrix-api) room-id user-id &key (reason ""))
   (let ((body `(("user_id" . ,user-id)
                 ("reason"  . ,reason))))
     (matrix-api-post api (format "/rooms/%s/ban" room-id)
-                            :content body)))
+                     :content body)))
 
 (cl-defmethod matrix-api-unban-user ((api matrix-api) room-id user-id)
   (let ((body `(("user_id" . ,user-id))))
     (matrix-api-post api (format "/rooms/%s/unban" room-id)
-                            :content body)))
+                     :content body)))
 
 (cl-defmethod matrix-api-get-user-tags ((api matrix-api) user-id room-id)
   (matrix-api-get api (format "/user/%s/rooms/%s/tags" user-id room-id)))
@@ -313,15 +314,15 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
           (order `(("order" . ,order)))
           (t nil))))
     (matrix-api-put api (format "/user/%s/rooms/%s/tags/%s" user-id room-id tag)
-                           :content content)))
+                    :content content)))
 
 (cl-defmethod matrix-api-set-account-data ((api matrix-api) user-id type account-data)
   (matrix-api-put api (format "/user/%s/account_data/%s" user-id type)
-                         :content account-data))
+                  :content account-data))
 
 (cl-defmethod matrix-api-set-room-account-data ((api matrix-api) user-id room-id type account-data)
   (matrix-api-put api (format "/user/%s/rooms/%s/account_data/%s" user-id room-id type)
-                         :content account-data))
+                  :content account-data))
 
 (cl-defmethod matrix-api-get-room-state ((api matrix-api) room-id)
   (matrix-api-get api (format "/rooms/%s/state" room-id)))
@@ -334,8 +335,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod matrix-api-upload-media ((api matrix-api) content content-type)
   (matrix-api-post api "" :content content
-                          :content-type `(("Content-type" . ,content-type))
-                          :api-path "/_matrix/media/r0/upload"))
+                   :content-type `(("Content-type" . ,content-type))
+                   :api-path "/_matrix/media/r0/upload"))
 
 (cl-defmethod matrix-api-get-display-name ((api matrix-api) user-id)
   (let ((resp (matrix-api-get api (format "/profile/%s/displayname" user-id))))
@@ -343,7 +344,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod matrix-api-set-display-name ((api matrix-api) user-id display-name)
   (matrix-api-put api (format "/profile/%s/displayname" user-id)
-                         :content `(("displayname" . ,display-name))))
+                  :content `(("displayname" . ,display-name))))
 
 (cl-defmethod matrix-api-get-avatar-url ((api matrix-api) user-id)
   (let ((resp (matrix-api-get api (format "/profile/%s/avatar_url" user-id))))
@@ -351,7 +352,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod matrix-api-set-avatar-url ((api matrix-api) user-id avatar-url)
   (matrix-api-put api (format "/profile/%s/avatar_url" user-id)
-                         :content `(("avatar_url" . ,avatar-url))))
+                  :content `(("avatar_url" . ,avatar-url))))
 
 (cl-defmethod matrix-api-get-room-id ((api matrix-api) room-alias)
   (let ((resp (matrix-api-get api (format "/directory/room/%s" room-alias))))
@@ -359,7 +360,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod matrix-api-set-room-alias ((api matrix-api) room-id room-alias)
   (matrix-api-put api (format "/directory/room/%s" room-alias)
-    :content `(("room_id" . ,room-id))))
+                  :content `(("room_id" . ,room-id))))
 
 (cl-defmethod matrix-api-remove-room-alias ((api matrix-api) room-alias)
   (matrix-api-request api "DELETE" (format "/directory/room/%s" room-alias)))

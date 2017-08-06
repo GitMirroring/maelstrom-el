@@ -5,7 +5,6 @@
 ;; Author: Ian Dunn <dunni@gnu.org>
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
-;; Package-Requires: ((emacs "25.1") (request "0.1"))
 ;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
@@ -26,9 +25,9 @@
 
 ;;; Code:
 
-(require 'matrix-api)
+(require 'matrix-room)
 
-(defclass matrix-user ()
+(defclass matrix-user (matrix-logged)
   ((room :initarg :room
           :type matrix-room)
    (id    :initarg :id

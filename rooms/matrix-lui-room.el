@@ -27,7 +27,6 @@
 ;;; Code:
 
 (require 'lui)
-(require 'matrix-log)
 (require 'matrix-room)
 
 (defvar lui-prompt-string "> ")
