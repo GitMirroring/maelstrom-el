@@ -83,7 +83,7 @@ Log buffers will be named `matrix-log-buffer-prefix' - CLIENT-NAME."
         (save-excursion
           (let ((inhibit-read-only t))
             (goto-char (point-max))
-            (insert final-string)))))))
+            (insert final-string "\n")))))))
 
 (cl-defmethod matrix-logger-buffer ((logger matrix-logger))
   (with-slots (log-buffer-name) logger
