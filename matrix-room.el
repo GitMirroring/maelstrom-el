@@ -122,14 +122,14 @@
 
 (cl-defmethod matrix-room-activate ((room matrix-room))
   (unless (oref room live)
-    (oset room live t)
     (with-current-buffer (matrix-room-make-buffer room)
       (oset room buffer (current-buffer))
       (setq matrix-current-room room)
       (add-hook 'kill-buffer-hook 'matrix-kill-current-room nil t)
       (add-hook 'post-self-insert-hook 'matrix-handle-typing-current-room nil t)
       (matrix-room-load-events room)
-      (goto-char (point-max)))))
+      (goto-char (point-max)))
+    (oset room live t)))
 
 (cl-defgeneric matrix-room-make-buffer ((room matrix-room))
   (ignore room))
@@ -291,6 +291,8 @@
 (cl-defmethod matrix-room-handle-message-event ((room matrix-room) message)
   (map-let (sender ('origin\_server\_ts ts) content) message
     (matrix-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
+    (when (matrix-room-live-p room)
+      (matrix-room-notify room (map-elt content 'body)))
     (pcase (map-elt content 'msgtype)
       ('"m.text" (matrix-room-handle-text-message room sender ts content))
       ('"m.emote" (matrix-room-handle-emote-message room sender ts content))

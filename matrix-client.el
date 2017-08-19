@@ -137,7 +137,7 @@
                           :notifier (oref client notifier)
                           :logger (oref client logger)
                           (oref client room-settings))))
-    (matrix-log-debug "Members: %s" members)
+    (matrix-log-debug client "Members: %s" members)
     ;; Add the members to the new room
     (seq-do (lambda (member) (matrix-room-make-member new-room member)) members)
     (map-put (oref client rooms) room-id new-room))
@@ -157,9 +157,9 @@ Repeatedly sends /sync queries."
     (matrix-log-info client "Calling Sync Handler")
     ;; DATA contains the response from the server
     ;; Store next_batch
-    (matrix-log-debug "Setting sync token to %s" (map-elt data 'next\_batch))
+    (matrix-log-debug client "Setting sync token to %s" (map-elt data 'next\_batch))
     (oset client :sync-token (map-elt data 'next\_batch))
-    (matrix-log-debug "Got sync data %s" data)
+    (matrix-log-debug client "Got sync data %s" data)
 
     ;; Parse DATA, calling room-*-handler for each type
     (map-let (join leave invite) (map-elt data 'rooms)
@@ -184,7 +184,7 @@ DATA is an alist with the car as the room name symbol."
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
       (when (matrix-room-live-p room)
-        (matrix-log-debug "Passing room state to room %s; state: %s" room-id room-state)
+        (matrix-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
         ;; Also set last-batch
         (matrix-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
         (matrix-room-handle-events room (map-nested-elt room-state '(timeline events)))
