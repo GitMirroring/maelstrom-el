@@ -86,7 +86,11 @@
    (live :initarg :live
          :initform nil
          :type boolean
-         :documentation "Whether the room should receive events as they are received.")))
+         :documentation "Whether the room should receive events as they are received.")
+   (suppress-notifications :initarg :suppress-notifications
+                           :initform nil
+                           :type boolean
+                           :documentation "Internal slot to suppress notifications.")))
 
 (cl-defmethod matrix-room-api ((room matrix-room))
   (oref (oref room client) api))
@@ -108,6 +112,8 @@
            ('"m.room.topic" (matrix-room-handle-topic-event room event))
            ('"m.room.avatar" (matrix-room-handle-avatar-event room event)))))
      data)
+    ;; Unset this if we suppressed messages in an earlier call.
+    (oset room suppress-notifications nil)
     (matrix-room-post-handle-events room)))
 
 (cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-room) data)
@@ -127,6 +133,8 @@
       (setq matrix-current-room room)
       (add-hook 'kill-buffer-hook 'matrix-kill-current-room nil t)
       (add-hook 'post-self-insert-hook 'matrix-handle-typing-current-room nil t)
+      ;; Can't let-bind this, because load-events returns immediately
+      (oset room suppress-notifications t)
       (matrix-room-load-events room)
       (goto-char (point-max)))
     (oset room live t)))
@@ -161,7 +169,9 @@
                                   :callback (apply-partially callback room))))
 
 (defun matrix-room-load-message-for-current-room (num-msgs)
-  (interactive "NNumber of Messages to Load:")
+  (interactive "NNumber of Messages to Load: ")
+  ;; Can't let-bind this, because load-events returns immediately
+  (oset matrix-current-room suppress-notifications t)
   (matrix-room-load-events matrix-current-room num-msgs))
 
 (cl-defmethod matrix-room-buffer ((room matrix-room))
@@ -291,7 +301,7 @@
 (cl-defmethod matrix-room-handle-message-event ((room matrix-room) message)
   (map-let (sender ('origin\_server\_ts ts) content) message
     (matrix-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
-    (when (matrix-room-live-p room)
+    (unless (oref room suppress-notifications)
       (matrix-room-notify room (map-elt content 'body)))
     (pcase (map-elt content 'msgtype)
       ('"m.text" (matrix-room-handle-text-message room sender ts content))
