@@ -1,0 +1,176 @@
+#+TITLE: Matrix
+#+AUTHOR: Ian Dunn
+#+EMAIL: dunni@gnu.org
+#+DATE: {{{modification-time}}}
+
+#+STARTUP: overview
+#+STARTUP: indent
+#+TODO: FIXME | FIXED
+#+OPTIONS: toc:2 num:nil timestamp:nil \n:nil |:t ':t email:t
+#+OPTIONS: *:t <:t d:nil todo:nil pri:nil tags:not-in-toc
+
+#+TEXINFO_DIR_CATEGORY: Emacs
+#+TEXINFO_DIR_TITLE: Matrix.el: (matrix-el)
+#+TEXINFO_DIR_DESC: Matrix API and client for Emacs
+
+* Copying
+Copyright (C) 2017 Ian Dunn
+
+#+BEGIN_QUOTE
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#+END_QUOTE
+* Introduction
+Matrix-el is an API and client for the [[https://matrix.org/][Matrix]] for Emacs.
+
+The intention is to break up the API and client as much as possible, allowing
+for additional applications to be built on top of matrix-el.
+
+* Basic Setup
+First, you'll need to set up a client definition in your .emacs file:
+
+#+BEGIN_SRC emacs-lisp
+(matrix-register-client
+   :name "Main" ;; Unique name for the client; can be any string
+   :default t   ;; Whether this should be the default client
+   :base-url "https://matrix.org" ;; Homeserver URL
+   :username "@me:matrix.org" ;; User ID on the homeserver
+   :sync-interval 100 ;; How often to sync with the homeserver, in ms
+   :room-type #'matrix-lui-room
+   :notifier-type #'matrix-alert-notifier
+   :transport-type #'matrix-request-transport)
+#+END_SRC
+
+Most of these are straightforward to anyone who's used Matrix already.
+
+The last three are specific to matrix-el.  The design of matrix-el is modular,
+thus allowing different packages to be easily integrated into it with minimal
+hassle.  These three are the transport, notifier, and room type.
+
+For a basic setup, you'll likely want to use LUI, alert, and request, as the
+latter two allow for customization within themselves, and LUI is the only
+well-developed chat interface known to the developers at the time of writing.
+
+More advanced users may want to use a different backend for one or more of
+these.  The short version is just specify the class type of the object, which
+will be used to create the object later on.
+
+Don't worry about loading any backend files; matrix will handle that for you, so
+long as the files are in the load path.  I've found this snippet to help with
+the load path:
+
+#+BEGIN_SRC emacs-lisp
+(let* ((matrix-path (file-name-directory (locate-library "matrix")))
+       (paths '("transports" "rooms" "notifiers")))
+  (dolist (path paths)
+    (add-to-list 'load-path (expand-file-name path matrix-path))))
+#+END_SRC
+
+* Usage
+Now that you've got a client registered, we can move onto the basics of using
+matrix-el.
+
+The primary entry point into matrix-el is ~matrix-login-registered-clients~.  This
+will log each registered client into Matrix.
+
+To start chatting with your pals, use ~matrix-activate-room~.  Remember the
+default keyword in your setup?  Without that, you'll have to choose a client
+every time you do this.
+
+Once you're inside a room, just type and push enter.  To load more messages for
+the room, use ~matrix-room-load-message-for-current-room~.
+
+* FIXME Advanced Setup
+
+- Mention passing settings to the notifiers, transports, and rooms
+- Mention log settings
+
+* Extending Matrix
+The modular design of matrix-el allows for easy (relatively speaking) extension,
+specifically adding additional rooms, notifiers, or transports.
+** FIXME Rooms
+There are over 20 different methods to extend for rooms, but the only one you
+*need* to override is ~matrix-room-make-buffer~.  This is responsible for setting up
+a new buffer for the room.  For example:
+
+#+BEGIN_SRC emacs-lisp
+(cl-defmethod matrix-room-make-buffer ((room matrix-lui-room))
+  (let ((buf (get-buffer-create (matrix-room-buffer-name room))))
+    (with-current-buffer buf
+      (matrix-lui-mode))
+    buf))
+#+END_SRC
+
+You'll need to override different event handlers to get the full use out of
+Matrix (otherwise all matrix-el will do is log events):
+
+#+BEGIN_SRC emacs-lisp
+(cl-defmethod matrix-room-handle-text-message :after ((room matrix-lui-room) sender timestamp-ms content)
+  (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
+#+END_SRC
+
+Note the :after keyword here.  It's not necessary, but the base implementations
+do print the events to the log, which can be helpful for development.  Not
+necessary, but helpful.
+
+# TODO: Explain content
+# TODO: Helpful functions, such as matrix-room-buffer-name and matrix-room-fontify-sender
+
+** Transports
+
+Arguably the complicated one, only because of passing response data back to the
+user.
+
+#+BEGIN_SRC emacs-lisp
+(cl-defmethod matrix-transport-send ((tport matrix-request-transport) method path
+                                     &key query-params content headers callback)
+  (let ((resp (request
+               path
+               :type (upcase method)
+               :params query-params
+               :sync (not callback)
+               :parser 'json-read
+               :data content
+               :headers headers
+               :error (apply-partially #'matrix-request-error-handler tport)
+               :success (apply-partially #'matrix-transport--request-callback callback))))
+    ;; Don't process resp if a callback was specified
+    (if callback
+        resp
+      (request-response-data resp))))
+#+END_SRC
+
+Here's what we expect from this:
+
+- Data should be sent back in its parsed form.  If in doubt, just go for the results of ~json-read~.
+- This same data is expected by the callbacks
+- Both Asynchronous and synchronous operations should be supported
+
+There are two examples of this, the request and URL backends.
+
+** Notifiers
+#+BEGIN_SRC emacs-lisp
+(cl-defmethod matrix-notifier-notify ((notifier matrix-notify-notifier) text source-room)
+   (apply 'notifications-notify
+   :body text
+   :title (matrix-room-name source-room)
+   (oref notifier extra-settings)))
+#+END_SRC
+
+Looks easy, right?  Extra-settings is passed verbatim, and can be read in via
+~matrix-register-client~.  This is due to the various settings in
+~notifications-notify~ and ~alert~ that don't necessarily fit with the base class.
+
+* Contributing
+We make this up as we go along, so bug reports and contributions are quite
+welcome.
