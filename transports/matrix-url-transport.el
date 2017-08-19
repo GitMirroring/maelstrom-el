@@ -29,7 +29,6 @@
 (require 'matrix-transport)
 (require 'url)
 (require 'json)
-(require 'matrix-log)
 (require 'subr-x)
 (require 'eww) ;; for eww-parse-headers
 

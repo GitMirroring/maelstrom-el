@@ -29,7 +29,6 @@
 (require 'matrix-transport)
 (require 'request)
 (require 'json)
-(require 'matrix-log)
 
 (defclass matrix-request-transport (matrix-transport)
   ())
@@ -38,12 +37,11 @@
   (when callback
     (funcall callback data)))
 
-(defun matrix-request-error-handler (&key error-thrown &allow-other-keys)
-  (matrix--log-error (error-message-string error-thrown)))
+(defun matrix-request-error-handler (tport &key error-thrown &allow-other-keys)
+  (matrix-log-error tport (error-message-string error-thrown)))
 
 (cl-defmethod matrix-transport-send ((tport matrix-request-transport) method path
                                      &key query-params content headers callback)
-  (ignore tport)
   (let ((resp (request
                path
                :type (upcase method)
@@ -52,7 +50,7 @@
                :parser 'json-read
                :data content
                :headers headers
-               ;; :error #'matrix-request-error-handler
+               :error (apply-partially #'matrix-request-error-handler tport)
                :success (apply-partially #'matrix-transport--request-callback callback))))
     ;; Don't process resp if a callback was specified
     (if callback

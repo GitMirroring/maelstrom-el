@@ -49,8 +49,8 @@
                                        transport-type
                                        transport-settings
                                        (logged-levels matrix-default-logged-levels)
-                                       (log-format (oref-default matrix-logger log-format))
-                                       (log-time-format (oref-default matrix-logger time-format)))
+                                       (log-format (oref-default 'matrix-logger log-format))
+                                       (log-time-format (oref-default 'matrix-logger time-format)))
   (unless (and notifier-type
                (require notifier-type nil t))
     (error "Must specify a valid notifier type"))

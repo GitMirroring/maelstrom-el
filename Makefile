@@ -39,7 +39,7 @@ notifiers:
 	make -C notifiers
 
 rooms:
-	make -C rooms
+	$(MAKE) -C rooms
 
 %.elc: %.el
 	@$(EMACS) \
@@ -67,6 +67,7 @@ matrix-autoloads.el:
 
 clean:
 	-rm -f *.elc
+	$(foreach dir, $(SUBS), $(MAKE) -C $(dir) clean;)
 
 check: compile
 	@$(EMACS) \

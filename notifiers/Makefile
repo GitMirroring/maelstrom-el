@@ -15,26 +15,5 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-# Load defaults
-include ../defaults.mk
-
-# Load local definitions
-include ../local.mk
-
 ALLSRC=matrix-alert-notifier.el matrix-notify-notifier.el
-SOURCE=$(ALLSRC)
-TARGET=$(patsubst %.el,%.elc,$(SOURCE))
-
-.PHONY: clean
-
-all: $(TARGET)
-
-compile: $(TARGET)
-
-%.elc: %.el
-	@$(EMACS) \
-	-L "." -L "../" \
-	-f batch-byte-compile $<
-
-clean:
-	-rm -f *.elc
+include ../base.mk
