@@ -66,12 +66,16 @@
 (cl-defmethod matrix-room-handle-notice-message :after ((room matrix-lui-room) sender timestamp-ms content)
   (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
 
-(cl-defmethod matrix-room-pre-handle-events ((room matrix-lui-room))
-  (oset room :old-marker lui-output-marker)
-  (set-marker lui-output-marker (point-min)))
+(cl-defmethod matrix-room-pre-handle-events ((room matrix-lui-room) manual)
+  (when manual
+    (oset room :old-marker lui-output-marker)
+    (set-marker lui-output-marker (point-min))))
 
-(cl-defmethod matrix-room-post-handle-events ((room matrix-lui-room))
-  (setq lui-output-marker (oref room old-marker)))
+(cl-defmethod matrix-room-post-handle-events ((room matrix-lui-room) manual)
+  (when manual
+    (matrix-log-debug room "Setting output marker back to %s"
+                      (oref room old-marker))
+    (setq lui-output-marker (oref room old-marker))))
 
 (provide 'matrix-lui-room)
 

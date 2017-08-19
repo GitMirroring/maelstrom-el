@@ -98,23 +98,21 @@
 (cl-defmethod matrix-room-send-message ((room matrix-room) message &key (msg-type "m.text"))
   (matrix-api-send-message (matrix-room-api room) (oref room id) message :msg-type msg-type))
 
-(cl-defmethod matrix-room-handle-events ((room matrix-room) data)
+(cl-defmethod matrix-room-handle-events ((room matrix-room) data &key manual)
   (with-current-buffer (matrix-room-buffer room)
-    (matrix-room-pre-handle-events room)
+    (matrix-room-pre-handle-events room manual)
     (seq-do
      (lambda (event)
        (map-let (type content) event
          (matrix-log-info room "Type: %s" type)
          (matrix-log-debug room "Content: %s" content)
          (pcase type
-           ('"m.room.message" (matrix-room-handle-message-event room event))
+           ('"m.room.message" (matrix-room-handle-message-event room event :manual manual))
            ('"m.room.name" (matrix-room-handle-name-event room event))
            ('"m.room.topic" (matrix-room-handle-topic-event room event))
            ('"m.room.avatar" (matrix-room-handle-avatar-event room event)))))
      data)
-    ;; Unset this if we suppressed messages in an earlier call.
-    (oset room suppress-notifications nil)
-    (matrix-room-post-handle-events room)))
+    (matrix-room-post-handle-events room manual)))
 
 (cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-room) data)
   (with-current-buffer (matrix-room-buffer room)
@@ -133,8 +131,6 @@
       (setq matrix-current-room room)
       (add-hook 'kill-buffer-hook 'matrix-kill-current-room nil t)
       (add-hook 'post-self-insert-hook 'matrix-handle-typing-current-room nil t)
-      ;; Can't let-bind this, because load-events returns immediately
-      (oset room suppress-notifications t)
       (matrix-room-load-events room)
       (goto-char (point-max)))
     (oset room live t)))
@@ -142,10 +138,10 @@
 (cl-defgeneric matrix-room-make-buffer ((room matrix-room))
   (ignore room))
 
-(cl-defmethod matrix-room-pre-handle-events ((room matrix-room))
+(cl-defmethod matrix-room-pre-handle-events ((room matrix-room) _manual)
   (ignore room))
 
-(cl-defmethod matrix-room-post-handle-events ((room matrix-room))
+(cl-defmethod matrix-room-post-handle-events ((room matrix-room) _manual)
   (ignore room))
 
 (cl-defmethod matrix-room-buffer-name ((room matrix-room))
@@ -159,7 +155,8 @@
   (matrix-log-info room "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
                     (matrix-room-update-last-batch room (map-elt data 'end))
-                    (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk)))))
+                    ;; This is always manual
+                    (matrix-room-handle-events room (seq-reverse (map-elt data 'chunk)) :manual t)))
         (num-msgs (or num-msgs-to-load (oref room num-msgs-to-load))))
     (matrix-api-get-room-messages (matrix-room-api room)
                                   (oref room id)
@@ -170,8 +167,6 @@
 
 (defun matrix-room-load-message-for-current-room (num-msgs)
   (interactive "NNumber of Messages to Load: ")
-  ;; Can't let-bind this, because load-events returns immediately
-  (oset matrix-current-room suppress-notifications t)
   (matrix-room-load-events matrix-current-room num-msgs))
 
 (cl-defmethod matrix-room-buffer ((room matrix-room))
@@ -298,10 +293,16 @@
   (matrix-log-info room "[%s] Got Avatar Event" (matrix-room-name room))
   (matrix-log-debug room "Avatar Event in Room %s - %s" (matrix-room-name room) event))
 
-(cl-defmethod matrix-room-handle-message-event ((room matrix-room) message)
+(cl-defmethod matrix-room-handle-message-event ((room matrix-room) message &key manual)
   (map-let (sender ('origin\_server\_ts ts) content) message
     (matrix-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
-    (unless (oref room suppress-notifications)
+    ;; Don't display notifications if:
+    ;; - We're manually loading events
+    ;; - Notifications are suppressed for this room
+    ;; - The room is the current buffer
+    (unless (or manual
+                (oref room suppress-notifications)
+                (eq (current-buffer) (matrix-room-buffer room)))
       (matrix-room-notify room (map-elt content 'body)))
     (pcase (map-elt content 'msgtype)
       ('"m.text" (matrix-room-handle-text-message room sender ts content))
