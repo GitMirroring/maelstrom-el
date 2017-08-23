@@ -99,20 +99,23 @@
   (matrix-api-send-message (matrix-room-api room) (oref room id) message :msg-type msg-type))
 
 (cl-defmethod matrix-room-handle-events ((room matrix-room) data &key manual)
-  (with-current-buffer (matrix-room-buffer room)
-    (matrix-room-pre-handle-events room manual)
-    (seq-do
-     (lambda (event)
-       (map-let (type content) event
-         (matrix-log-info room "Type: %s" type)
-         (matrix-log-debug room "Content: %s" content)
-         (pcase type
-           ('"m.room.message" (matrix-room-handle-message-event room event :manual manual))
-           ('"m.room.name" (matrix-room-handle-name-event room event))
-           ('"m.room.topic" (matrix-room-handle-topic-event room event))
-           ('"m.room.avatar" (matrix-room-handle-avatar-event room event)))))
-     data)
-    (matrix-room-post-handle-events room manual)))
+  ;; Temporarily suppress notifications if the user is already in the buffer for this room
+  (cl-letf (((oref room suppress-notifications) (or (oref room suppress-notifications)
+                                                    (eq (current-buffer) (matrix-room-buffer room)))))
+    (with-current-buffer (matrix-room-buffer room)
+      (matrix-room-pre-handle-events room manual)
+      (seq-do
+       (lambda (event)
+         (map-let (type content) event
+           (matrix-log-info room "Type: %s" type)
+           (matrix-log-debug room "Content: %s" content)
+           (pcase type
+             ('"m.room.message" (matrix-room-handle-message-event room event :manual manual))
+             ('"m.room.name" (matrix-room-handle-name-event room event))
+             ('"m.room.topic" (matrix-room-handle-topic-event room event))
+             ('"m.room.avatar" (matrix-room-handle-avatar-event room event)))))
+       data)
+      (matrix-room-post-handle-events room manual))))
 
 (cl-defmethod matrix-room-handle-ephemeral-events ((room matrix-room) data)
   (with-current-buffer (matrix-room-buffer room)
@@ -301,8 +304,7 @@
     ;; - Notifications are suppressed for this room
     ;; - The room is the current buffer
     (unless (or manual
-                (oref room suppress-notifications)
-                (eq (current-buffer) (matrix-room-buffer room)))
+                (oref room suppress-notifications))
       (matrix-room-notify room (map-elt content 'body)))
     (pcase (map-elt content 'msgtype)
       ('"m.text" (matrix-room-handle-text-message room sender ts content))
