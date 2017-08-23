@@ -146,15 +146,12 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod matrix-api-logout ((api matrix-api) &key callback)
   (let ((cb (cl-function
-             (lambda (api callback data)
-               (ignore data)
+             (lambda (api callback _data)
                (matrix-log-info api "Logged out")
                (matrix-api-reset-state api)
                (when callback (funcall callback api))))))
     (matrix-api-post api "/logout"
                      :callback (apply-partially cb api callback))))
-
-;; TODO Handle failure (sync timeout)
 
 (cl-defmethod matrix-api-sync ((api matrix-api) timeout-ms callback
                                &key since filter full-state set-presence)

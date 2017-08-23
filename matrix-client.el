@@ -120,7 +120,6 @@
      (string-equal (map-elt event 'type) state-type))
    state-list))
 
-;; TODO This should probably be called "add-room"
 (cl-defmethod matrix-client-add-room ((client matrix-client) room-id data)
   ;; data is a "Joined Room" object (see Matrix doc for details)
   (matrix-log-info client "Making room for %s" room-id)
@@ -153,20 +152,24 @@ Repeatedly sends /sync queries."
                      :since sync-token)))
 
 (cl-defmethod matrix-client-sync-handler ((client matrix-client) data)
+  "DATA contains the response from the server."
   (unless (string-empty-p (oref client user-id))
     (matrix-log-info client "Calling Sync Handler")
-    ;; DATA contains the response from the server
-    ;; Store next_batch
-    (matrix-log-debug client "Setting sync token to %s" (map-elt data 'next\_batch))
-    (oset client :sync-token (map-elt data 'next\_batch))
-    (matrix-log-debug client "Got sync data %s" data)
 
-    ;; Parse DATA, calling room-*-handler for each type
-    (map-let (join leave invite) (map-elt data 'rooms)
-      (seq-do (lambda (data) (matrix-client-room-join-handler client data)) join)
-      (seq-do (lambda (data) (matrix-client-room-leave-handler client data)) leave)
-      (seq-do (lambda (data) (matrix-client-room-invite-handler client data)) invite))
-    ;; TODO Handle presence
+    ;; NIL data means there was an error.  In that case, just try syncing again.
+    (when data
+      ;; Store next_batch
+      (matrix-log-debug client "Setting sync token to %s" (map-elt data 'next\_batch))
+      (oset client :sync-token (map-elt data 'next\_batch))
+      (matrix-log-debug client "Got sync data %s" data)
+
+      ;; TODO Handle presence
+
+      ;; Parse DATA, calling room-*-handler for each type
+      (map-let (join leave invite) (map-elt data 'rooms)
+        (seq-do (lambda (data) (matrix-client-room-join-handler client data)) join)
+        (seq-do (lambda (data) (matrix-client-room-leave-handler client data)) leave)
+        (seq-do (lambda (data) (matrix-client-room-invite-handler client data)) invite)))
 
     ;; Call sync-handler again
     (run-at-time (/ (oref client sync-interval) 1000.0) nil 'matrix-client-sync-driver client)))

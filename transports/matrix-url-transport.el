@@ -33,30 +33,27 @@
 (require 'eww) ;; for eww-parse-headers
 
 (defclass matrix-url-transport (matrix-transport)
-  ((timeout :initarg :timeout
-            :documentation "Passed straight into url-retrieve-synchronously during synchronous calls.")))
+  ())
 
-(defun matrix--url-retrieve-callback (status tport callback)
-  ;; TODO Check status
-  (ignore status)
+(defun matrix--url-retrieve-callback (_status tport callback)
   (let ((resp (matrix-url-transport-parse-response tport)))
     (funcall callback resp)))
 
 (cl-defmethod matrix-url-transport-parse-response ((tport matrix-url-transport))
-  ;; TODO Why is tport specified?
-  (ignore tport)
   ;; Parses the response buffer and returns the json-decoded version of it
   (let ((headers (eww-parse-headers)))
+    (matrix-log-debug tport "Headers: %s" headers)
     ;; TODO Check headers for errors
-    (ignore headers))
-    (json-read))
+    (json-read)))
 
 (defun matrix--url-encode-param (param-cons)
   (format "%s=%s"
           (url-hexify-string (format "%s" (car param-cons)))
           (url-hexify-string (format "%s" (cdr param-cons)))))
 
-(cl-defmethod matrix-transport-send ((tport matrix-url-transport) method path &key query-params content headers callback)
+(cl-defmethod matrix-transport-send ((tport matrix-url-transport) method path
+                                     &key query-params content headers
+                                     callback)
   (let* ((url-request-extra-headers headers)
          (url-request-data content)
          (url-request-method (upcase method))

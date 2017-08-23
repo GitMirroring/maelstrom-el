@@ -29,15 +29,16 @@
 (require 'eieio-base)
 (require 'matrix-logger)
 
+;; TODO We'll need to handle timeout by hand, since url-retrieve doesn't support it.
 (defclass matrix-transport (matrix-logged)
-  ())
+  ((timeout :initarg :timeout
+            :initform nil
+            :documentation "Timeout, in seconds, of the server connections.")))
 
-;; TODO Unify the callbacks
 ;; Only pass the json-decoded data
 
 (cl-defgeneric matrix-transport-send ((tport matrix-transport) method path
                                       &key query-params content headers
-                                      (api-path "/_matrix/client/r0")
                                       callback)
   )
 

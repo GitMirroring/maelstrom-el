@@ -33,15 +33,16 @@
 (defclass matrix-request-transport (matrix-transport)
   ())
 
-(cl-defun matrix-transport--request-callback (callback &key data &allow-other-keys)
+(cl-defun matrix-transport--request-callback (tport callback &key data error-thrown &allow-other-keys)
+  (when error-thrown
+    ;; TODO Can we clean up after this?
+    (matrix-log-error tport (error-message-string error-thrown)))
   (when callback
     (funcall callback data)))
 
-(defun matrix-request-error-handler (tport &key error-thrown &allow-other-keys)
-  (matrix-log-error tport (error-message-string error-thrown)))
-
 (cl-defmethod matrix-transport-send ((tport matrix-request-transport) method path
-                                     &key query-params content headers callback)
+                                     &key query-params content headers
+                                     callback)
   (let ((resp (request
                path
                :type (upcase method)
@@ -50,8 +51,9 @@
                :parser 'json-read
                :data content
                :headers headers
-               :error (apply-partially #'matrix-request-error-handler tport)
-               :success (apply-partially #'matrix-transport--request-callback callback))))
+               :timeout (oref tport timeout)
+               :complete (apply-partially #'matrix-transport--request-callback
+                                          tport callback))))
     ;; Don't process resp if a callback was specified
     (if callback
         resp
