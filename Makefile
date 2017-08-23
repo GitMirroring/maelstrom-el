@@ -21,22 +21,23 @@ include defaults.mk
 # Load local definitions
 include local.mk
 
+PROJECT=matrix
 ALLSRC=matrix-logger.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
 SOURCE=$(ALLSRC)
 TARGET=$(patsubst %.el,%.elc,$(SOURCE))
 SUBS=transports notifiers rooms
 
-.PHONY: clean local.mk help
+.PHONY: clean help $(SUBS)
 
-all: $(TARGET) $(SUBS)
+all: compile
 
 compile: $(TARGET) $(SUBS)
 
 transports:
-	make -C transports
+	$(MAKE) -C transports
 
 notifiers:
-	make -C notifiers
+	$(MAKE) -C notifiers
 
 rooms:
 	$(MAKE) -C rooms
@@ -46,24 +47,15 @@ rooms:
 	-L "." \
 	-f batch-byte-compile $<
 
-matrix-logger.elc:
-matrix-api.elc: matrix-logger.elc
-matrix-client.elc: matrix-logger.elc matrix-api.elc
-matrix-room.elc: matrix-logger.elc matrix-client.elc
-matrix-user.elc: matrix-logger.elc matrix-room.elc
-matrix.elc: matrix-logger.elc matrix-client.elc matrix-room.elc
-matrix-notifier.elc: matrix-logger.elc
-matrix-transport.elc: matrix-logger.elc
-
-autoloads: matrix-autoloads.el
+autoloads: $(PROJECT)-autoloads.el
 
 # Intentionally don't check subdirs for autoloads, because none of them should
 # be generating any.
-matrix-autoloads.el:
+$(PROJECT)-autoloads.el:
 	@$(EMACS) \
 	--eval "(require 'package)" \
 	--eval "(setq inhibit-message t)" \
-	--eval "(package-generate-autoloads \"matrix\" \"$$(pwd)\")"
+	--eval "(package-generate-autoloads \"$(PROJECT)\" \"$$(pwd)\")"
 
 clean:
 	-rm -f *.elc
@@ -73,7 +65,7 @@ check: compile
 	@$(EMACS) \
 	-L "." \
 	--load "ert" \
-	--load "matrix-tests.el" \
+	--load "$(PROJECT)-tests.el" \
 	-f ert-run-tests-batch-and-exit
 
 local.mk:
@@ -87,3 +79,12 @@ help:
 	$(info make clean     - Remove generated .elc files)
 	$(info make check     - Run Tests)
 	@echo ""
+
+matrix-logger.elc:
+matrix-api.elc: matrix-logger.elc
+matrix-client.elc: matrix-logger.elc matrix-api.elc
+matrix-room.elc: matrix-logger.elc matrix-client.elc
+matrix-user.elc: matrix-logger.elc matrix-room.elc
+matrix.elc: matrix-logger.elc matrix-client.elc matrix-room.elc
+matrix-notifier.elc: matrix-logger.elc
+matrix-transport.elc: matrix-logger.elc
