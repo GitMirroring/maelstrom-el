@@ -89,6 +89,59 @@
     (when default
       (setq matrix-default-client new-client))))
 
+(defcustom matrix-default-registered-clients nil
+  "List of clients to register on startup.
+
+See the documentation of `matrix-register-client' for details of each option."
+  :group 'matrix
+  :set 'matrix-custom-register-client
+  :type `(repeat
+          (list
+           (string :tag "Name")
+           (boolean :tag "Default" nil)
+           (string :tag "Homeserver URL")
+           (string :tag "Username")
+           (integer :tag "Sync Interval" 100)
+           (symbol :tag "Room Type")
+           (plist :tag "Room Settings")
+           (symbol :tag "Notifier Type")
+           (plist :tag "Notifier Settings")
+           (plist :tag "Notifier Extra Settings")
+           (symbol :tag "Transport Type")
+           (plist :tag "Transport Settings")
+           (repeat :tag "Logged Levels" symbol)
+           (string :tag "Log Format" ,(oref-default 'matrix-logger log-format))
+           (string :tag "Log Time Format" ,(oref-default 'matrix-logger time-format)))))
+
+(defun matrix-custom-register-client (var value)
+  (set var value)
+  (matrix-register-clients value))
+
+(defun matrix-register-clients (&optional clients)
+  "If CLIENTS is nil, then use `matrix-default-registered-clients'."
+  (setq clients (or clients matrix-default-registered-clients))
+  (pcase-dolist (`(,name ,default ,base-url ,username ,sync-interval
+                         ,room-type ,room-settings
+                         ,notifier-type ,notifier-settings ,notifier-extra-settings
+                         ,transport-type ,transport-settings
+                         ,logged-levels ,log-format ,log-time-format)
+                 clients)
+    (matrix-register-client :name name
+                            :default default
+                            :base-url base-url
+                            :username username
+                            :sync-interval sync-interval
+                            :room-type room-type
+                            :room-settings room-settings
+                            :notifier-type notifier-type
+                            :notifier-settings notifier-settings
+                            :notifier-extra-settings notifier-extra-settings
+                            :transport-type transport-type
+                            :transport-settings transport-settings
+                            :logged-levels logged-levels
+                            :log-format log-format
+                            :log-time-format log-time-format)))
+
 ;;;###autoload
 (defun matrix-login-registered-clients ()
   (interactive)
