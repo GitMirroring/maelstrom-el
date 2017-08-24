@@ -89,29 +89,7 @@
     (when default
       (setq matrix-default-client new-client))))
 
-(defcustom matrix-default-registered-clients nil
-  "List of clients to register on startup.
-
-See the documentation of `matrix-register-client' for details of each option."
-  :group 'matrix
-  :set 'matrix-custom-register-client
-  :type `(repeat
-          (list
-           (string :tag "Name")
-           (boolean :tag "Default" nil)
-           (string :tag "Homeserver URL")
-           (string :tag "Username")
-           (integer :tag "Sync Interval" 100)
-           (symbol :tag "Room Type")
-           (plist :tag "Room Settings")
-           (symbol :tag "Notifier Type")
-           (plist :tag "Notifier Settings")
-           (plist :tag "Notifier Extra Settings")
-           (symbol :tag "Transport Type")
-           (plist :tag "Transport Settings")
-           (repeat :tag "Logged Levels" symbol)
-           (string :tag "Log Format" ,(oref-default 'matrix-logger log-format))
-           (string :tag "Log Time Format" ,(oref-default 'matrix-logger time-format)))))
+(defvar matrix-default-registered-clients)
 
 (defun matrix-custom-register-client (var value)
   (set var value)
@@ -141,6 +119,30 @@ See the documentation of `matrix-register-client' for details of each option."
                             :logged-levels logged-levels
                             :log-format log-format
                             :log-time-format log-time-format)))
+
+(defcustom matrix-default-registered-clients nil
+  "List of clients to register on startup.
+
+See the documentation of `matrix-register-client' for details of each option."
+  :group 'matrix
+  :set 'matrix-custom-register-client
+  :type `(repeat
+          (list
+           (string :tag "Name")
+           (boolean :tag "Default" nil)
+           (string :tag "Homeserver URL")
+           (string :tag "Username")
+           (integer :tag "Sync Interval" 100)
+           (symbol :tag "Room Type")
+           (plist :tag "Room Settings")
+           (symbol :tag "Notifier Type")
+           (plist :tag "Notifier Settings")
+           (plist :tag "Notifier Extra Settings")
+           (symbol :tag "Transport Type")
+           (plist :tag "Transport Settings")
+           (repeat :tag "Logged Levels" symbol)
+           (string :tag "Log Format" ,(oref-default 'matrix-logger log-format))
+           (string :tag "Log Time Format" ,(oref-default 'matrix-logger time-format)))))
 
 ;;;###autoload
 (defun matrix-login-registered-clients ()
