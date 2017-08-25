@@ -196,6 +196,10 @@ If double prefix arg is given select the client.  Otherwise, use the default."
   (matrix-room-activate room)
   (matrix-room-switch-to-buffer room other-window))
 
+(defun matrix-activate-room-by-name (room &optional other-window)
+  (let ((rooms (matrix-client--room-map matrix-default-client)))
+    (matrix-activate-room (map-elt rooms room nil 'equal) other-window)))
+
 (defun matrix-deactivate-room (room)
   (interactive
    (let ((clnt (matrix--choose-client (not current-prefix-arg))))
