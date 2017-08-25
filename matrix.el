@@ -42,6 +42,8 @@
                                        room-type
                                        room-settings
                                        (sync-interval 100)
+                                       (sync-timeout-ms 30000)
+                                       (max-sync-retries 3)
                                        (room-event-handling nil)
                                        notifier-type
                                        notifier-settings
@@ -75,7 +77,9 @@
                               :extra-settings notifier-extra-settings notifier-settings))
          (new-api (matrix-api :base-url base-url
                               :logger new-logger
+                              :sync-timeout sync-timeout-ms
                               :tport new-transport))
+         (watchdog (timer-create))
          (new-client (matrix-client :name name
                                     :api new-api
                                     :logger new-logger
@@ -84,7 +88,12 @@
                                     :room-settings room-settings
                                     :room-event-handling room-event-handling
                                     :notifier new-notifier
-                                    :sync-interval sync-interval)))
+                                    :sync-interval sync-interval
+                                    :max-sync-retries max-sync-retries)))
+    ;; The server won't respond for exactly the sync timeout, so give a little
+    ;; extra so the watchdog doesn't kill it too soon
+    (matrix-client-set-watchdog new-client watchdog (+ (/ sync-timeout-ms 1000.0)
+                                                       10))
     (map-put matrix-registered-clients name new-client)
     (when default
       (setq matrix-default-client new-client))))

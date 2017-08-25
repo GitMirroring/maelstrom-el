@@ -33,9 +33,12 @@
 (require 'eww) ;; for eww-parse-headers
 
 (defclass matrix-url-transport (matrix-transport)
-  ())
+  ((buffers :initarg :buffers
+            :type list
+            :initform nil)))
 
 (defun matrix--url-retrieve-callback (_status tport callback)
+  (cl-delete (current-buffer) (oref tport buffers))
   (let ((resp (matrix-url-transport-parse-response tport)))
     (funcall callback resp)))
 
@@ -61,10 +64,19 @@
          (url (concat path "?" param-string))
          (sync (not callback)))
     (if (not sync)
-        (url-retrieve url 'matrix--url-retrieve-callback (list tport callback))
+        (when-let ((buf (url-retrieve url 'matrix--url-retrieve-callback
+                                      (list tport callback))))
+          (push buf (oref tport buffers)))
       (when-let ((buf (url-retrieve-synchronously url t nil (oref tport timeout))))
         (with-current-buffer buf
           (matrix-url-transport-parse-response tport))))))
+
+(cl-defmethod matrix-transport-cancel ((tport matrix-url-transport))
+  (dolist (buf (oref tport buffers))
+    (when-let ((proc (and (buffer-live-p buf)
+                          (get-buffer-process buf))))
+      (delete-process proc)))
+  (oset tport buffers nil))
 
 (provide 'matrix-url-transport)
 

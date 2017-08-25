@@ -123,6 +123,9 @@
                       :api-path api-path
                       :headers headers))
 
+(cl-defmethod matrix-api-cancel-request ((api matrix-api))
+  (matrix-transport-cancel (oref api tport)))
+
 (cl-defmethod matrix-api-login ((api matrix-api) login-type arg-list &key callback)
   "Attempt to log in to the Matrix homeserver.
 

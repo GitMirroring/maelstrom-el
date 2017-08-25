@@ -42,6 +42,8 @@
                                       callback)
   )
 
+(cl-defgeneric matrix-transport-cancel ((tport matrix-transport)))
+
 (provide 'matrix-transport)
 
 ;;; matrix-transport.el ends here

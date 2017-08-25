@@ -53,7 +53,7 @@
    (user-id :initarg :user-id
             :type string)
    (room-event-handling :initarg :room-event-handling
-                        :initarg nil)
+                        :initform nil)
    (room-factory :initarg :room-factory
                  :initform #'matrix-room
                  :type function)
@@ -63,8 +63,18 @@
    (notifier :initarg :notifier)
    (sync-interval :initarg :sync-interval
                   :type integer
-                  :initarg 100
-                  :documentation "Sync interval, in ms.")))
+                  :initform 100
+                  :documentation "Sync interval, in ms.")
+   (sync-watchdog :initarg :sync-watchdog
+                  :type timer)
+   (max-sync-retries :initarg :max-sync-retries
+                 :type integer
+                 :initform 3
+                 :documentation "Maximum amount of retries before declaring connection lost.")
+   (sync-retries :initarg :sync-retries
+                 :type integer
+                 :initform 0
+                 :documentation "Current amount of sync retries.")))
 
 (cl-defmethod matrix-client-get-password ((client matrix-client))
   (when-let ((auth-source-creation-prompts
@@ -88,7 +98,7 @@
                                :callback (apply-partially 'matrix-client-handle-login client))))
 
 ;; Second argument is API, which we don't need
-(cl-defmethod matrix-client-handle-login ((client matrix-client) _ data)
+(cl-defmethod matrix-client-handle-login ((client matrix-client) _api data)
   (matrix-log-info client "Handling Client Login")
   (oset client :user-id (map-elt data 'user\_id))
   ;; Start the sync driver
@@ -98,12 +108,13 @@
   (matrix-api-logout (oref client api)
                      :callback (apply-partially 'matrix-client-handle-logout client)))
 
-(cl-defmethod matrix-client-handle-logout ((client matrix-client) _)
+(cl-defmethod matrix-client-handle-logout ((client matrix-client) &rest _args)
   (matrix-log-info client "Handling Client Logout")
   (map-do
    (lambda (_ room)
      (matrix-room-destroy room))
    (oref client rooms))
+  (cancel-timer (oref client sync-watchdog))
   (oset client :user-id "")
   (oset client :sync-token nil)
   (oset client :rooms nil))
@@ -147,17 +158,36 @@
 
 Repeatedly sends /sync queries."
   (with-slots (api sync-token) client
+    (matrix-log-debug client "Calling sync driver")
     (matrix-api-sync api (oref api sync-timeout)
                      (apply-partially #'matrix-client-sync-handler client)
-                     :since sync-token)))
+                     :since sync-token)
+    (matrix-client-restart-watchdog client)))
+
+(cl-defmethod matrix-client-restart-watchdog ((client matrix-client))
+  (with-slots (sync-watchdog) client
+    ;; Activate the watchdog
+    (cancel-timer sync-watchdog)
+    (matrix-log-debug client "Repeat Interval: %s"
+                      (timer--repeat-delay sync-watchdog))
+    (timer-set-time sync-watchdog
+                    (timer-relative-time (current-time)
+                                         (timer--repeat-delay sync-watchdog))
+                    (timer--repeat-delay sync-watchdog))
+    (timer-activate sync-watchdog)))
 
 (cl-defmethod matrix-client-sync-handler ((client matrix-client) data)
   "DATA contains the response from the server."
   (unless (string-empty-p (oref client user-id))
     (matrix-log-info client "Calling Sync Handler")
 
-    ;; NIL data means there was an error.  In that case, just try syncing again.
+    ;; NIL data means there was an error.
     (when data
+      ;; Reset the sync retries and watchdog
+      (oset client :sync-retries 0)
+      (matrix-log-debug client "Cancelling watchdog timer")
+      (cancel-timer (oref client sync-watchdog))
+
       ;; Store next_batch
       (matrix-log-debug client "Setting sync token to %s" (map-elt data 'next\_batch))
       (oset client :sync-token (map-elt data 'next\_batch))
@@ -169,10 +199,22 @@ Repeatedly sends /sync queries."
       (map-let (join leave invite) (map-elt data 'rooms)
         (seq-do (lambda (data) (matrix-client-room-join-handler client data)) join)
         (seq-do (lambda (data) (matrix-client-room-leave-handler client data)) leave)
-        (seq-do (lambda (data) (matrix-client-room-invite-handler client data)) invite)))
+        (seq-do (lambda (data) (matrix-client-room-invite-handler client data)) invite))
 
-    ;; Call sync-handler again
-    (run-at-time (/ (oref client sync-interval) 1000.0) nil 'matrix-client-sync-driver client)))
+      ;; Call sync-handler again
+      (run-at-time (/ (oref client sync-interval) 1000.0) nil 'matrix-client-sync-driver client))))
+
+(cl-defmethod matrix-client--sync-watchdog ((client matrix-client))
+  "Called when CLIENT has waited too long for a sync response."
+  (matrix-api-cancel-request (oref client api))
+  (cl-incf (oref client sync-retries))
+  (if (< (oref client sync-retries)
+         (oref client max-sync-retries))
+      ;; If we haven't exceeded the max retries yet, try again
+      (matrix-client-sync-driver client)
+    (message "Matrix: Max sync retries exceeded; logging out")
+    ;; We don't have a connection, so don't bother sending the logout command
+    (matrix-client-handle-logout client)))
 
 (cl-defmethod matrix-client-room-join-handler ((client matrix-client) data)
   "Handle a join.
@@ -232,6 +274,15 @@ DATA is an alist with the car as the room name symbol."
     (pcase-lambda (`(_ . ,room))
       (string-equal (oref room name) name))
     (oref client rooms))))
+
+(cl-defmethod matrix-client-set-watchdog ((client matrix-client) watchdog timeout)
+  ;; Set this to go off at the next interval of TIMEOUT
+  (timer-set-time watchdog
+                  (timer-next-integral-multiple-of-time (current-time) timeout)
+                  timeout)
+  (timer-set-function watchdog 'matrix-client--sync-watchdog (list client))
+  (timer-activate watchdog t) ;; Make watchdog inactive to start
+  (oset client sync-watchdog watchdog))
 
 (provide 'matrix-client)
 ;;; matrix-client.el ends here

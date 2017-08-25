@@ -26,17 +26,23 @@
 
 ;;; Code:
 
+(eval-when-compile (require 'subr-x))
+
 (require 'matrix-transport)
 (require 'request)
 (require 'json)
 
 (defclass matrix-request-transport (matrix-transport)
-  ())
+  ((responses :initarg :responses
+              :initform nil
+              :type list)))
 
-(cl-defun matrix-transport--request-callback (tport callback &key data error-thrown &allow-other-keys)
+(cl-defun matrix-transport--request-callback (tport callback &key data error-thrown response &allow-other-keys)
   (when error-thrown
     ;; TODO Can we clean up after this?
     (matrix-log-error tport (error-message-string error-thrown)))
+  ;; Remove from our list of responses
+  (cl-delete response (oref tport responses))
   (when callback
     (funcall callback data)))
 
@@ -54,10 +60,19 @@
                :timeout (oref tport timeout)
                :complete (apply-partially #'matrix-transport--request-callback
                                           tport callback))))
-    ;; Don't process resp if a callback was specified
-    (if callback
-        resp
-      (request-response-data resp))))
+    (if (not callback)
+        (request-response-data resp)
+      ;; Don't process resp if a callback was specified
+      (push resp (oref tport responses))
+      resp)))
+
+(cl-defmethod matrix-transport-cancel ((tport matrix-request-transport))
+  "Cancel and remove all responses from TPORT."
+  (dolist (resp (oref tport responses))
+    (when-let ((buffer (request-response--buffer resp))
+               (proc (and (buffer-live-p buffer) (get-buffer-process buffer))))
+      (funcall (request--choose-backend 'terminate-process) proc)))
+  (oset tport :responses nil))
 
 (provide 'matrix-request-transport)
 
