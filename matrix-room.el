@@ -232,6 +232,9 @@
         (propertize name 'face 'matrix-self)
       (propertize name 'face 'matrix-others))))
 
+(cl-defmethod matrix-room--sender-is-me-p ((room matrix-room) sender-id)
+  (string-equal sender-id (matrix-room-user-id room)))
+
 (cl-defmethod matrix-room-switch-to-buffer ((room matrix-room) &optional other-window)
   (let ((buf (matrix-room-buffer room)))
     (if other-window
@@ -301,11 +304,13 @@
     (matrix-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
     ;; Don't display notifications if:
     ;; - We're manually loading events
-    ;; - Notifications are suppressed for this room
-    ;; - The room is the current buffer
+    ;; - Notifications are suppressed for this room (which will happen if the
+    ;;   room is the current buffer)
+    ;; - The sender is our current user name
     (unless (or manual
-                (oref room suppress-notifications))
-      (matrix-room-notify room (map-elt content 'body)))
+                (oref room suppress-notifications)
+                (matrix-room--sender-is-me-p room sender))
+      (matrix-room-notify room sender (map-elt content 'body)))
     (pcase (map-elt content 'msgtype)
       ('"m.text" (matrix-room-handle-text-message room sender ts content))
       ('"m.emote" (matrix-room-handle-emote-message room sender ts content))
@@ -361,8 +366,9 @@
   (matrix-log-debug room "Typing Event in Room %s - Event: %s"
                     (matrix-room-name room) event))
 
-(cl-defmethod matrix-room-notify ((room matrix-room) text)
-  (matrix-notifier-notify (oref room notifier) text room))
+(cl-defmethod matrix-room-notify ((room matrix-room) sender text)
+  (let ((msg (format "%s - %s" (matrix-room-get-sender room sender) text)))
+    (matrix-notifier-notify (oref room notifier) msg room)))
 
 (provide 'matrix-room)
 
