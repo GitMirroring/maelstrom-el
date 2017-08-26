@@ -15,70 +15,49 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-# Load defaults
-include defaults.mk
+export emakedir = $(CURDIR)/mk
 
-# Load local definitions
-include local.mk
+include $(emakedir)/psettings.mk
 
-PROJECT=matrix
-ALLSRC=matrix-logger.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
-SOURCE=$(ALLSRC)
-TARGET=$(patsubst %.el,%.elc,$(SOURCE))
+SOURCE=matrix-logger.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
 SUBS=transports notifiers rooms
 
-.PHONY: clean help $(SUBS)
+include $(emakedir)/base.mk
 
-all: compile
+# export LOAD_PATHS = $(foreach dir,. $(SUBS),$(shell pwd)/$(dir))
 
-compile: $(TARGET) $(SUBS)
+# include base.mk
 
-transports:
-	$(MAKE) -C transports
+# .PHONY: help
 
-notifiers:
-	$(MAKE) -C notifiers
+# autoloads: $(PROJECT)-autoloads.el
 
-rooms:
-	$(MAKE) -C rooms
+# # Intentionally don't check subdirs for autoloads, because none of them should
+# # be generating any.
+# $(PROJECT)-autoloads.el:
+# 	@$(EMACS) \
+# 	--eval "(require 'package)" \
+# 	--eval "(setq inhibit-message t)" \
+# 	--eval "(package-generate-autoloads \"$(PROJECT)\" \"$$(pwd)\")"
 
-%.elc: %.el
-	@$(EMACS) \
-	-L "." \
-	-f batch-byte-compile $<
+# check: compile
+# 	@$(EMACS) \
+# 	$(patsubst %,-L "%",$(LOAD_PATHS)) \
+# 	--load "ert" \
+# 	--load "$(PROJECT)-tests.el" \
+# 	-f ert-run-tests-batch-and-exit
 
-autoloads: $(PROJECT)-autoloads.el
+# local.mk:
+# 	@cp -n defaults.mk local.mk
 
-# Intentionally don't check subdirs for autoloads, because none of them should
-# be generating any.
-$(PROJECT)-autoloads.el:
-	@$(EMACS) \
-	--eval "(require 'package)" \
-	--eval "(setq inhibit-message t)" \
-	--eval "(package-generate-autoloads \"$(PROJECT)\" \"$$(pwd)\")"
-
-clean:
-	-rm -f *.elc
-	$(foreach dir, $(SUBS), $(MAKE) -C $(dir) clean;)
-
-check: compile
-	@$(EMACS) \
-	-L "." \
-	--load "ert" \
-	--load "$(PROJECT)-tests.el" \
-	-f ert-run-tests-batch-and-exit
-
-local.mk:
-	@cp -n defaults.mk local.mk
-
-help:
-	$(info )
-	$(info make all       - Default)
-	$(info make compile   - Compile Emacs Lisp Files)
-	$(info make autoloads - Generate Autoloads)
-	$(info make clean     - Remove generated .elc files)
-	$(info make check     - Run Tests)
-	@echo ""
+# help:
+# 	$(info )
+# 	$(info make all       - Default)
+# 	$(info make compile   - Compile Emacs Lisp Files)
+# 	$(info make autoloads - Generate Autoloads)
+# 	$(info make clean     - Remove generated .elc files)
+# 	$(info make check     - Run Tests)
+# 	@echo ""
 
 matrix-logger.elc:
 matrix-api.elc: matrix-logger.elc
@@ -88,3 +67,5 @@ matrix-user.elc: matrix-logger.elc matrix-room.elc
 matrix.elc: matrix-logger.elc matrix-client.elc matrix-room.elc
 matrix-notifier.elc: matrix-logger.elc
 matrix-transport.elc: matrix-logger.elc
+
+include $(emakedir)/ptargets.mk

@@ -1,5 +1,5 @@
 *.elc
-local.mk
+mk/local.mk
 matrix-autoloads.el
 matrix.info
 matrix.texi

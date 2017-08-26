@@ -15,5 +15,5 @@
 #  You should have received a copy of the GNU General Public License
 #  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-ALLSRC=matrix-alert-notifier.el matrix-notify-notifier.el
-include ../base.mk
+SOURCE=matrix-alert-notifier.el matrix-notify-notifier.el
+include $(emakedir)/base.mk
