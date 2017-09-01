@@ -19,8 +19,14 @@ export emakedir = $(CURDIR)/mk
 
 include $(emakedir)/psettings.mk
 
-SOURCE=matrix-logger.el matrix-transport.el matrix-api.el matrix-notifier.el matrix-client.el matrix-room.el matrix-user.el matrix.el
-SUBS=transports notifiers rooms
+transports = matrix-request-transport.el matrix-url-transport.el
+notifiers = matrix-alert-notifier.el matrix-notify-notifier.el
+rooms = matrix-lui-room.el
+
+SOURCE=matrix-logger.el matrix-transport.el matrix-api.el \
+	matrix-notifier.el matrix-client.el matrix-room.el \
+	matrix-user.el matrix.el \
+	$(transports) $(rooms) $(notifiers)
 
 include $(emakedir)/base.mk
 
@@ -32,5 +38,9 @@ matrix-user.elc: matrix-logger.elc matrix-room.elc
 matrix.elc: matrix-logger.elc matrix-client.elc matrix-room.elc
 matrix-notifier.elc: matrix-logger.elc
 matrix-transport.elc: matrix-logger.elc
+
+matrix-request-transport.elc matrix-url-transport.elc: matrix-transport.elc
+matrix-alert-notifier.elc matrix-notify-notifier.elc: matrix-notifier.elc
+matrix-lui-room.elc: matrix-room.elc
 
 include $(emakedir)/ptargets.mk
