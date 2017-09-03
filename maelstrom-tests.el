@@ -1,4 +1,4 @@
-;;; maelstrom-tests.el --- Tests for matrix.el
+;;; maelstrom-tests.el --- Tests for maelstrom.el
 
 ;; Copyright (C) 2017 Ian Dunn
 

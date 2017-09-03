@@ -1,4 +1,4 @@
-;;; maelstrom-room.el --- Matrix rooms  -*- lexical-binding: t; -*-
+;;; maelstrom-room.el --- Maelstrom rooms  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -38,7 +38,7 @@
 (defgroup maelstrom-room ()
   "Customization settings for rooms."
   :prefix 'maelstrom-room
-  :group 'matrix)
+  :group 'maelstrom)
 
 (defface maelstrom-user
   '((t :underline t))
@@ -47,7 +47,7 @@
 
 (defface maelstrom-self
   '((t :inherit 'maelstrom-user :foreground "red"))
-  "Face for self in matrix buffer."
+  "Face for self in maelstrom buffer."
   :group 'maelstrom-room)
 
 (defface maelstrom-others
@@ -149,7 +149,7 @@
 
 (cl-defmethod maelstrom-room-buffer-name ((room maelstrom-room))
   "Name of the buffer."
-  (format "*Matrix* - %s - %s" (oref (oref room client) name) (oref room name)))
+  (format "*Maelstrom* - %s - %s" (oref (oref room client) name) (oref room name)))
 
 (cl-defmethod maelstrom-room-update-last-batch ((room maelstrom-room) last-batch)
   (oset room :last-batch last-batch))

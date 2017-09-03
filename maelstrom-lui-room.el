@@ -31,8 +31,8 @@
 
 (defvar lui-prompt-string "> ")
 
-(define-derived-mode maelstrom-lui-mode lui-mode "Matrix Room"
-  "Major mode for Matrix client buffers using LUI.
+(define-derived-mode maelstrom-lui-mode lui-mode "Maelstrom Room"
+  "Major mode for Maelstrom client buffers using LUI.
 
 \\{maelstrom-client-lui-mode-map}"
   ;; Fix any issues with remote files

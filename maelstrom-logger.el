@@ -33,15 +33,15 @@
 (defgroup maelstrom-logging ()
   "Settings for error and debug logging."
   :prefix 'maelstrom-logging
-  :group 'matrix)
+  :group 'maelstrom)
 
 (defcustom maelstrom-default-logged-levels '(info error debug)
   "Default levels to log."
   :type 'list
   :group 'maelstrom-logging)
 
-(defcustom maelstrom-log-buffer-prefix " *Matrix Log*"
-  "Prefix to the matrix log buffer.
+(defcustom maelstrom-log-buffer-prefix " *Maelstrom Log*"
+  "Prefix to the maelstrom log buffer.
 
 Log buffers will be named `maelstrom-log-buffer-prefix' - CLIENT-NAME."
   :type 'string

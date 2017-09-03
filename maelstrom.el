@@ -1,4 +1,4 @@
-;;; matrix.el --- Emacs Matrix Client -*- lexical-binding: t; -*-
+;;; maelstrom.el --- Emacs Matrix Client -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -24,6 +24,10 @@
 
 ;;; Commentary:
 
+;; Maelstrom is a client and SDK for the matrix protocol, written in Emacs lisp.
+;; It can serve as both a library on which other packages may build, and a
+;; dedicated client to a matrix server.
+
 ;;; Code:
 
 (require 'maelstrom-client)
@@ -33,9 +37,9 @@
 (defvar maelstrom-registered-clients (make-hash-table :test #'equal))
 (defvar maelstrom-default-client nil)
 
-(defgroup matrix ()
+(defgroup maelstrom ()
   "Emacs interface for interacting with the matrix API"
-  :prefix 'matrix
+  :prefix 'maelstrom
   :group 'applications)
 
 (cl-defun maelstrom-register-client (&key name default base-url username
@@ -133,7 +137,7 @@
   "List of clients to register on startup.
 
 See the documentation of `maelstrom-register-client' for details of each option."
-  :group 'matrix
+  :group 'maelstrom
   :set 'maelstrom-custom-register-client
   :type `(repeat
           (list
@@ -206,6 +210,6 @@ If double prefix arg is given select the client.  Otherwise, use the default."
      (list (maelstrom-client--choose-active-room clnt))))
   (maelstrom-room-deactivate room))
 
-(provide 'matrix)
+(provide 'maelstrom)
 
-;;; matrix.el ends here
+;;; maelstrom.el ends here

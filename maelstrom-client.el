@@ -212,7 +212,7 @@ Repeatedly sends /sync queries."
          (oref client max-sync-retries))
       ;; If we haven't exceeded the max retries yet, try again
       (maelstrom-client-sync-driver client)
-    (message "Matrix: Max sync retries exceeded; logging out")
+    (message "Maelstrom: Max sync retries exceeded; logging out")
     ;; We don't have a connection, so don't bother sending the logout command
     (maelstrom-client-handle-logout client)))
 
