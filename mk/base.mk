@@ -1,4 +1,4 @@
-# This is part of matrix-el
+# This is part of maelstrom
 #
 #  Copyright (C) 2017 Ian Dunn.
 #

@@ -1,4 +1,4 @@
-;;; matrix-logger.el --- Logging -*- lexical-binding: t; -*-
+;;; maelstrom-logger.el --- Logging -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -30,24 +30,24 @@
 (require 'cl-lib)
 (require 'format-spec)
 
-(defgroup matrix-logging ()
+(defgroup maelstrom-logging ()
   "Settings for error and debug logging."
-  :prefix 'matrix-logging
+  :prefix 'maelstrom-logging
   :group 'matrix)
 
-(defcustom matrix-default-logged-levels '(info error debug)
+(defcustom maelstrom-default-logged-levels '(info error debug)
   "Default levels to log."
   :type 'list
-  :group 'matrix-logging)
+  :group 'maelstrom-logging)
 
-(defcustom matrix-log-buffer-prefix " *Matrix Log*"
+(defcustom maelstrom-log-buffer-prefix " *Matrix Log*"
   "Prefix to the matrix log buffer.
 
-Log buffers will be named `matrix-log-buffer-prefix' - CLIENT-NAME."
+Log buffers will be named `maelstrom-log-buffer-prefix' - CLIENT-NAME."
   :type 'string
-  :group 'matrix-logging)
+  :group 'maelstrom-logging)
 
-(defclass matrix-logger ()
+(defclass maelstrom-logger ()
   ((logged-levels :initarg :logged-levels
                   :type list)
    (log-buffer-name :initarg :log-buffer-name
@@ -71,56 +71,56 @@ Log buffers will be named `matrix-log-buffer-prefix' - CLIENT-NAME."
 
   This is passed straight to `format-time-string'.")))
 
-(cl-defmethod matrix-logger-log ((logger matrix-logger) level msg &rest msgargs)
-  (when (matrix-logger-logging-level-p logger level)
+(cl-defmethod maelstrom-logger-log ((logger maelstrom-logger) level msg &rest msgargs)
+  (when (maelstrom-logger-logging-level-p logger level)
     (let* ((string (apply 'format msg msgargs))
            (time-string (format-time-string (oref logger time-format)))
            (log-spec (format-spec-make ?l (upcase (symbol-name level))
                                        ?t time-string
                                        ?m string))
            (final-string (format-spec (oref logger log-format) log-spec)))
-      (with-current-buffer (matrix-logger-buffer logger)
+      (with-current-buffer (maelstrom-logger-buffer logger)
         (save-excursion
           (let ((inhibit-read-only t))
             (goto-char (point-max))
             (insert final-string "\n")))))))
 
-(cl-defmethod matrix-logger-buffer ((logger matrix-logger))
+(cl-defmethod maelstrom-logger-buffer ((logger maelstrom-logger))
   (with-slots (log-buffer-name) logger
     (unless (get-buffer log-buffer-name)
       (with-current-buffer (get-buffer-create log-buffer-name)
         (view-mode)))
     (get-buffer-create log-buffer-name)))
 
-(cl-defmethod matrix-logger-logging-level-p ((logger matrix-logger) level)
+(cl-defmethod maelstrom-logger-logging-level-p ((logger maelstrom-logger) level)
   (seq-contains (oref logger logged-levels) level))
 
-(cl-defmethod matrix-logger-add-logged-level ((logger matrix-logger) level)
+(cl-defmethod maelstrom-logger-add-logged-level ((logger maelstrom-logger) level)
   (cl-pushnew level (oref logger logged-levels)))
 
-(cl-defmethod matrix-logger-add-logged-level ((logger matrix-logger) level)
+(cl-defmethod maelstrom-logger-add-logged-level ((logger maelstrom-logger) level)
   (cl-delete level (oref logger logged-levels)))
 
 ;; Everything should inherit from this class
 
-(defclass matrix-logged ()
+(defclass maelstrom-logged ()
   ((logger :initarg :logger
-           :type matrix-logger)))
+           :type maelstrom-logger)))
 
-(cl-defmethod matrix-log ((obj matrix-logged) level msg &rest msgargs)
-  (apply 'matrix-logger-log (oref obj logger) level msg msgargs))
+(cl-defmethod maelstrom-log ((obj maelstrom-logged) level msg &rest msgargs)
+  (apply 'maelstrom-logger-log (oref obj logger) level msg msgargs))
 
 ;; A few built-in levels
 
-(cl-defmethod matrix-log-debug ((obj matrix-logged) msg &rest msgargs)
-  (apply 'matrix-log obj 'debug msg msgargs))
+(cl-defmethod maelstrom-log-debug ((obj maelstrom-logged) msg &rest msgargs)
+  (apply 'maelstrom-log obj 'debug msg msgargs))
 
-(cl-defmethod matrix-log-info ((obj matrix-logged) msg &rest msgargs)
-  (apply 'matrix-log obj 'info msg msgargs))
+(cl-defmethod maelstrom-log-info ((obj maelstrom-logged) msg &rest msgargs)
+  (apply 'maelstrom-log obj 'info msg msgargs))
 
-(cl-defmethod matrix-log-error ((obj matrix-logged) msg &rest msgargs)
-  (apply 'matrix-log obj 'error msg msgargs))
+(cl-defmethod maelstrom-log-error ((obj maelstrom-logged) msg &rest msgargs)
+  (apply 'maelstrom-log obj 'error msg msgargs))
 
-(provide 'matrix-logger)
+(provide 'maelstrom-logger)
 
-;;; matrix-logger.el ends here
+;;; maelstrom-logger.el ends here

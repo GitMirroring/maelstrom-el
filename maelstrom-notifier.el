@@ -1,4 +1,4 @@
-;;; matrix-notify-notifier.el --- Notifications through notification-notify -*- lexical-binding: t; -*-
+;;; maelstrom-notifier.el --- Notifications Support -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -26,21 +26,17 @@
 
 ;;; Code:
 
-(require 'matrix-notifier)
-(require 'notifications)
+(require 'eieio-base)
+(require 'maelstrom-logger)
 
-(declare-function matrix-room-name "matrix-room.el")
+(defclass maelstrom-notifier (maelstrom-logged)
+  ((extra-settings :initarg :extra-settings
+                   :initform nil
+                   :type list
+                   :documentation "Additional arguments to pass to the backend function.")))
 
-;; Extra settings: bus app-name replaces-id app-icon actions timeout urgency action-items category
-(defclass matrix-notify-notifier (matrix-notifier)
-  ())
+(cl-defgeneric maelstrom-notifier-notify ((notifier maelstrom-notifier) text source-room))
 
-(cl-defmethod matrix-notifier-notify ((notifier matrix-notify-notifier) text source-room)
-   (apply 'notifications-notify
-   :body text
-   :title (matrix-room-name source-room)
-   (oref notifier extra-settings)))
+(provide 'maelstrom-notifier)
 
-(provide 'matrix-notify-notifier)
-
-;;; matrix-notify-notifier.el ends here
+;;; maelstrom-notifier.el ends here

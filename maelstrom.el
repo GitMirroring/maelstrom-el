@@ -26,19 +26,19 @@
 
 ;;; Code:
 
-(require 'matrix-client)
-(require 'matrix-room)
-(require 'matrix-user)
+(require 'maelstrom-client)
+(require 'maelstrom-room)
+(require 'maelstrom-user)
 
-(defvar matrix-registered-clients (make-hash-table :test #'equal))
-(defvar matrix-default-client nil)
+(defvar maelstrom-registered-clients (make-hash-table :test #'equal))
+(defvar maelstrom-default-client nil)
 
 (defgroup matrix ()
   "Emacs interface for interacting with the matrix API"
   :prefix 'matrix
   :group 'applications)
 
-(cl-defun matrix-register-client (&key name default base-url username
+(cl-defun maelstrom-register-client (&key name default base-url username
                                        room-type
                                        room-settings
                                        (sync-interval 100)
@@ -50,9 +50,9 @@
                                        notifier-extra-settings
                                        transport-type
                                        transport-settings
-                                       (logged-levels matrix-default-logged-levels)
-                                       (log-format (oref-default 'matrix-logger log-format))
-                                       (log-time-format (oref-default 'matrix-logger time-format)))
+                                       (logged-levels maelstrom-default-logged-levels)
+                                       (log-format (oref-default 'maelstrom-logger log-format))
+                                       (log-time-format (oref-default 'maelstrom-logger time-format)))
   (unless (and notifier-type
                (require notifier-type nil t))
     (error "Must specify a valid notifier type"))
@@ -62,10 +62,10 @@
   (unless (and room-type
                (require room-type nil t))
     (error "Must specify a valid room type"))
-  (let* ((new-logger (matrix-logger
+  (let* ((new-logger (maelstrom-logger
                       :logged-levels logged-levels
                       :log-buffer-name (format "%s - %s"
-                                               matrix-log-buffer-prefix
+                                               maelstrom-log-buffer-prefix
                                                name)
                       :log-format log-format
                       :time-format log-time-format))
@@ -75,12 +75,12 @@
          (new-notifier (apply notifier-type
                               :logger new-logger
                               :extra-settings notifier-extra-settings notifier-settings))
-         (new-api (matrix-api :base-url base-url
+         (new-api (maelstrom-api :base-url base-url
                               :logger new-logger
                               :sync-timeout sync-timeout-ms
                               :tport new-transport))
          (watchdog (timer-create))
-         (new-client (matrix-client :name name
+         (new-client (maelstrom-client :name name
                                     :api new-api
                                     :logger new-logger
                                     :username username
@@ -92,28 +92,28 @@
                                     :max-sync-retries max-sync-retries)))
     ;; The server won't respond for exactly the sync timeout, so give a little
     ;; extra so the watchdog doesn't kill it too soon
-    (matrix-client-set-watchdog new-client watchdog (+ (/ sync-timeout-ms 1000.0)
+    (maelstrom-client-set-watchdog new-client watchdog (+ (/ sync-timeout-ms 1000.0)
                                                        10))
-    (map-put matrix-registered-clients name new-client)
+    (map-put maelstrom-registered-clients name new-client)
     (when default
-      (setq matrix-default-client new-client))))
+      (setq maelstrom-default-client new-client))))
 
-(defvar matrix-default-registered-clients)
+(defvar maelstrom-default-registered-clients)
 
-(defun matrix-custom-register-client (var value)
+(defun maelstrom-custom-register-client (var value)
   (set var value)
-  (matrix-register-clients value))
+  (maelstrom-register-clients value))
 
-(defun matrix-register-clients (&optional clients)
-  "If CLIENTS is nil, then use `matrix-default-registered-clients'."
-  (setq clients (or clients matrix-default-registered-clients))
+(defun maelstrom-register-clients (&optional clients)
+  "If CLIENTS is nil, then use `maelstrom-default-registered-clients'."
+  (setq clients (or clients maelstrom-default-registered-clients))
   (pcase-dolist (`(,name ,default ,base-url ,username ,sync-interval
                          ,room-type ,room-settings
                          ,notifier-type ,notifier-settings ,notifier-extra-settings
                          ,transport-type ,transport-settings
                          ,logged-levels ,log-format ,log-time-format)
                  clients)
-    (matrix-register-client :name name
+    (maelstrom-register-client :name name
                             :default default
                             :base-url base-url
                             :username username
@@ -129,12 +129,12 @@
                             :log-format log-format
                             :log-time-format log-time-format)))
 
-(defcustom matrix-default-registered-clients nil
+(defcustom maelstrom-default-registered-clients nil
   "List of clients to register on startup.
 
-See the documentation of `matrix-register-client' for details of each option."
+See the documentation of `maelstrom-register-client' for details of each option."
   :group 'matrix
-  :set 'matrix-custom-register-client
+  :set 'maelstrom-custom-register-client
   :type `(repeat
           (list
            (string :tag "Name")
@@ -150,61 +150,61 @@ See the documentation of `matrix-register-client' for details of each option."
            (symbol :tag "Transport Type")
            (plist :tag "Transport Settings")
            (repeat :tag "Logged Levels" symbol)
-           (string :tag "Log Format" ,(oref-default 'matrix-logger log-format))
-           (string :tag "Log Time Format" ,(oref-default 'matrix-logger time-format)))))
+           (string :tag "Log Format" ,(oref-default 'maelstrom-logger log-format))
+           (string :tag "Log Time Format" ,(oref-default 'maelstrom-logger time-format)))))
 
 ;;;###autoload
-(defun matrix-login-registered-clients ()
+(defun maelstrom-login-registered-clients ()
   (interactive)
-  (dolist (client (map-values matrix-registered-clients))
-    (matrix-client-login client)))
+  (dolist (client (map-values maelstrom-registered-clients))
+    (maelstrom-client-login client)))
 
-(defun matrix-logout-registered-clients ()
+(defun maelstrom-logout-registered-clients ()
   (interactive)
-  (dolist (client (map-values matrix-registered-clients))
-    (matrix-client-logout client)))
+  (dolist (client (map-values maelstrom-registered-clients))
+    (maelstrom-client-logout client)))
 
-(defun matrix--completing-read-map (prompt map)
+(defun maelstrom--completing-read-map (prompt map)
   (map-elt map (completing-read prompt map) nil 'equal))
 
-(defun matrix--choose-client (use-default)
-  (if (and use-default matrix-default-client)
-      matrix-default-client
-    (matrix--completing-read-map "Client: " matrix-registered-clients)))
+(defun maelstrom--choose-client (use-default)
+  (if (and use-default maelstrom-default-client)
+      maelstrom-default-client
+    (maelstrom--completing-read-map "Client: " maelstrom-registered-clients)))
 
-(defun matrix-client--room-map (client)
+(defun maelstrom-client--room-map (client)
   (map-apply
    (lambda (_ room)
      (cons (oref room name) room))
    (oref client rooms)))
 
-(defun matrix-client--choose-room (client)
-  (let ((room-map (matrix-client--room-map client)))
-    (matrix--completing-read-map "Room: " room-map)))
+(defun maelstrom-client--choose-room (client)
+  (let ((room-map (maelstrom-client--room-map client)))
+    (maelstrom--completing-read-map "Room: " room-map)))
 
-(defun matrix-client--choose-active-room (client)
-  (let ((room-map (matrix-client--room-map client)))
-    (matrix--completing-read-map "Room: " (map-filter (lambda (_ room) (matrix-room-live-p room)) room-map))))
+(defun maelstrom-client--choose-active-room (client)
+  (let ((room-map (maelstrom-client--room-map client)))
+    (maelstrom--completing-read-map "Room: " (map-filter (lambda (_ room) (maelstrom-room-live-p room)) room-map))))
 
-(defun matrix-activate-room (room &optional other-window)
+(defun maelstrom-activate-room (room &optional other-window)
   "If prefix arg is given, use other window.
 
 If double prefix arg is given select the client.  Otherwise, use the default."
   (interactive
-   (let ((clnt (matrix--choose-client (not (eq current-prefix-arg 16)))))
-     (list (matrix-client--choose-room clnt) (eq current-prefix-arg 4))))
-  (matrix-room-activate room)
-  (matrix-room-switch-to-buffer room other-window))
+   (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
+     (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
+  (maelstrom-room-activate room)
+  (maelstrom-room-switch-to-buffer room other-window))
 
-(defun matrix-activate-room-by-name (room &optional other-window)
-  (let ((rooms (matrix-client--room-map matrix-default-client)))
-    (matrix-activate-room (map-elt rooms room nil 'equal) other-window)))
+(defun maelstrom-activate-room-by-name (room &optional other-window)
+  (let ((rooms (maelstrom-client--room-map maelstrom-default-client)))
+    (maelstrom-activate-room (map-elt rooms room nil 'equal) other-window)))
 
-(defun matrix-deactivate-room (room)
+(defun maelstrom-deactivate-room (room)
   (interactive
-   (let ((clnt (matrix--choose-client (not current-prefix-arg))))
-     (list (matrix-client--choose-active-room clnt))))
-  (matrix-room-deactivate room))
+   (let ((clnt (maelstrom--choose-client (not current-prefix-arg))))
+     (list (maelstrom-client--choose-active-room clnt))))
+  (maelstrom-room-deactivate room))
 
 (provide 'matrix)
 

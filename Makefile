@@ -1,4 +1,4 @@
-# This is part of matrix-el
+# This is part of maelstrom-el
 #
 #  Copyright (C) 2017 Ian Dunn.
 #
@@ -19,28 +19,28 @@ export emakedir = $(CURDIR)/mk
 
 include $(emakedir)/psettings.mk
 
-transports = matrix-request-transport.el matrix-url-transport.el
-notifiers = matrix-alert-notifier.el matrix-notify-notifier.el
-rooms = matrix-lui-room.el
+transports = maelstrom-request-transport.el maelstrom-url-transport.el
+notifiers = maelstrom-alert-notifier.el maelstrom-notify-notifier.el
+rooms = maelstrom-lui-room.el
 
-SOURCE=matrix-logger.el matrix-transport.el matrix-api.el \
-	matrix-notifier.el matrix-client.el matrix-room.el \
-	matrix-user.el matrix.el \
+SOURCE=maelstrom-logger.el maelstrom-transport.el maelstrom-api.el \
+	maelstrom-notifier.el maelstrom-client.el maelstrom-room.el \
+	maelstrom-user.el maelstrom.el \
 	$(transports) $(rooms) $(notifiers)
 
 include $(emakedir)/base.mk
 
-matrix-logger.elc:
-matrix-api.elc: matrix-logger.elc
-matrix-client.elc: matrix-logger.elc matrix-api.elc
-matrix-room.elc: matrix-logger.elc matrix-client.elc
-matrix-user.elc: matrix-logger.elc matrix-room.elc
-matrix.elc: matrix-logger.elc matrix-client.elc matrix-room.elc
-matrix-notifier.elc: matrix-logger.elc
-matrix-transport.elc: matrix-logger.elc
+maelstrom-logger.elc:
+maelstrom-api.elc: maelstrom-logger.elc
+maelstrom-client.elc: maelstrom-logger.elc maelstrom-api.elc
+maelstrom-room.elc: maelstrom-logger.elc maelstrom-client.elc
+maelstrom-user.elc: maelstrom-logger.elc maelstrom-room.elc
+maelstrom.elc: maelstrom-logger.elc maelstrom-client.elc maelstrom-room.elc
+maelstrom-notifier.elc: maelstrom-logger.elc
+maelstrom-transport.elc: maelstrom-logger.elc
 
-matrix-request-transport.elc matrix-url-transport.elc: matrix-transport.elc
-matrix-alert-notifier.elc matrix-notify-notifier.elc: matrix-notifier.elc
-matrix-lui-room.elc: matrix-room.elc
+maelstrom-request-transport.elc maelstrom-url-transport.elc: maelstrom-transport.elc
+maelstrom-alert-notifier.elc maelstrom-notify-notifier.elc: maelstrom-notifier.elc
+maelstrom-lui-room.elc: maelstrom-room.elc
 
 include $(emakedir)/ptargets.mk

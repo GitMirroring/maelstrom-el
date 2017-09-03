@@ -1,10 +1,11 @@
-;;; matrix-user.el --- Users -*- lexical-binding: t; -*-
+;;; maelstrom-transport.el --- Transports -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
 ;; Author: Ian Dunn <dunni@gnu.org>
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
+;; Package-Requires: ((emacs "25.1") (request "0.1"))
 ;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
@@ -25,23 +26,24 @@
 
 ;;; Code:
 
-(require 'matrix-room)
+(require 'eieio-base)
+(require 'maelstrom-logger)
 
-(defclass matrix-user (matrix-logged)
-  ((room :initarg :room
-          :type matrix-room)
-   (id    :initarg :id
-          :type string)
-   (display-name :initarg :display-name
-                 :type string
-                 :initform "")
-   (avatar-url :initarg :avatar-url
-               :type string
-               :initform "")))
+;; TODO We'll need to handle timeout by hand, since url-retrieve doesn't support it.
+(defclass maelstrom-transport (maelstrom-logged)
+  ((timeout :initarg :timeout
+            :initform nil
+            :documentation "Timeout, in seconds, of the server connections.")))
 
-(cl-defmethod matrix-user-display-name ((user matrix-user))
-  (oref user display-name))
+;; Only pass the json-decoded data
 
-(provide 'matrix-user)
+(cl-defgeneric maelstrom-transport-send ((tport maelstrom-transport) method path
+                                      &key query-params content headers
+                                      callback)
+  )
 
-;;; matrix-user.el ends here
+(cl-defgeneric maelstrom-transport-cancel ((tport maelstrom-transport)))
+
+(provide 'maelstrom-transport)
+
+;;; maelstrom-transport.el ends here

@@ -1,4 +1,4 @@
-;;; matrix-request-transport.el --- Transport using request -*- lexical-binding: t; -*-
+;;; maelstrom-request-transport.el --- Transport using request -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -28,25 +28,25 @@
 
 (eval-when-compile (require 'subr-x))
 
-(require 'matrix-transport)
+(require 'maelstrom-transport)
 (require 'request)
 (require 'json)
 
-(defclass matrix-request-transport (matrix-transport)
+(defclass maelstrom-request-transport (maelstrom-transport)
   ((responses :initarg :responses
               :initform nil
               :type list)))
 
-(cl-defun matrix-transport--request-callback (tport callback &key data error-thrown response &allow-other-keys)
+(cl-defun maelstrom-transport--request-callback (tport callback &key data error-thrown response &allow-other-keys)
   (when error-thrown
     ;; TODO Can we clean up after this?
-    (matrix-log-error tport (error-message-string error-thrown)))
+    (maelstrom-log-error tport (error-message-string error-thrown)))
   ;; Remove from our list of responses
   (cl-delete response (oref tport responses))
   (when callback
     (funcall callback data)))
 
-(cl-defmethod matrix-transport-send ((tport matrix-request-transport) method path
+(cl-defmethod maelstrom-transport-send ((tport maelstrom-request-transport) method path
                                      &key query-params content headers
                                      callback)
   (let ((resp (request
@@ -58,7 +58,7 @@
                :data content
                :headers headers
                :timeout (oref tport timeout)
-               :complete (apply-partially #'matrix-transport--request-callback
+               :complete (apply-partially #'maelstrom-transport--request-callback
                                           tport callback))))
     (if (not callback)
         (request-response-data resp)
@@ -66,7 +66,7 @@
       (push resp (oref tport responses))
       resp)))
 
-(cl-defmethod matrix-transport-cancel ((tport matrix-request-transport))
+(cl-defmethod maelstrom-transport-cancel ((tport maelstrom-request-transport))
   "Cancel and remove all responses from TPORT."
   (dolist (resp (oref tport responses))
     (when-let ((buffer (request-response--buffer resp))
@@ -74,6 +74,6 @@
       (funcall (request--choose-backend 'terminate-process) proc)))
   (oset tport :responses nil))
 
-(provide 'matrix-request-transport)
+(provide 'maelstrom-request-transport)
 
-;;; matrix-request-transport.el ends here
+;;; maelstrom-request-transport.el ends here

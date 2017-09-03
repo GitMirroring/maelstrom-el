@@ -1,4 +1,4 @@
-# This is part of matrix-el
+# This is part of maelstrom
 #
 #  Copyright (C) 2017 Ian Dunn.
 #
@@ -36,7 +36,7 @@ infodir = $(prefix)/share/info
 
 # Name of the project.  This is used to determine the autoloads file name and
 # the name of the file that holds tests.
-PROJECT =
+PROJECT = maelstrom
 
 # Paths to be loaded for each prerequisite.
 REQPATHS =
@@ -44,7 +44,7 @@ REQPATHS =
 # Paths to each subdirectory of the project, relative to the top-level
 # directory.  Note that this is different than SUBS, which is just the immediate
 # subdirectories of the current directory.
-SRCDIRS = . transports rooms notifiers
+SRCDIRS = .
 
 # Export the installation directory for subtargets
 export installdir = $(lispdir)/$(PROJECT)

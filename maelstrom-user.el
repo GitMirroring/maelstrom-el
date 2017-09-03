@@ -1,11 +1,10 @@
-;;; matrix-tests.el --- Tests for matrix.el
+;;; maelstrom-user.el --- Users -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
 ;; Author: Ian Dunn <dunni@gnu.org>
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
-;; Package-Requires: ((emacs "25.1") (request "0.1"))
 ;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
@@ -26,9 +25,23 @@
 
 ;;; Code:
 
-(require 'matrix-api)
-(require 'ert)
+(require 'maelstrom-room)
 
-(provide 'matrix-tests)
+(defclass maelstrom-user (maelstrom-logged)
+  ((room :initarg :room
+          :type maelstrom-room)
+   (id    :initarg :id
+          :type string)
+   (display-name :initarg :display-name
+                 :type string
+                 :initform "")
+   (avatar-url :initarg :avatar-url
+               :type string
+               :initform "")))
 
-;;; matrix-tests.el ends here
+(cl-defmethod maelstrom-user-display-name ((user maelstrom-user))
+  (oref user display-name))
+
+(provide 'maelstrom-user)
+
+;;; maelstrom-user.el ends here

@@ -1,4 +1,4 @@
-;;; matrix-lui-room.el --- Implementation using LUI -*- lexical-binding: t; -*-
+;;; maelstrom-lui-room.el --- Implementation using LUI -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -27,56 +27,56 @@
 ;;; Code:
 
 (require 'lui)
-(require 'matrix-room)
+(require 'maelstrom-room)
 
 (defvar lui-prompt-string "> ")
 
-(define-derived-mode matrix-lui-mode lui-mode "Matrix Room"
+(define-derived-mode maelstrom-lui-mode lui-mode "Matrix Room"
   "Major mode for Matrix client buffers using LUI.
 
-\\{matrix-client-lui-mode-map}"
+\\{maelstrom-client-lui-mode-map}"
   ;; Fix any issues with remote files
   (setq-local default-directory (expand-file-name (concat (or (getenv "HOME") "~") "/")))
   (lui-set-prompt lui-prompt-string)
-  (setq lui-input-function 'matrix-send-to-current-room))
+  (setq lui-input-function 'maelstrom-send-to-current-room))
 
-(defclass matrix-lui-room (matrix-room)
+(defclass maelstrom-lui-room (maelstrom-room)
   ((old-marker :initarg :old-marker
                :type marker)))
 
-(cl-defmethod matrix-room-make-buffer ((room matrix-lui-room))
-  (let ((buf (get-buffer-create (matrix-room-buffer-name room))))
+(cl-defmethod maelstrom-room-make-buffer ((room maelstrom-lui-room))
+  (let ((buf (get-buffer-create (maelstrom-room-buffer-name room))))
     (with-current-buffer buf
-      (matrix-lui-mode)
+      (maelstrom-lui-mode)
       ;; TODO Slack and Circe don't need to do this, but we do?
       (font-lock-mode -1))
     buf))
 
-(cl-defmethod matrix-lui-room-handle-basic-message ((room matrix-lui-room) sender timestamp-ms content)
+(cl-defmethod maelstrom-lui-room-handle-basic-message ((room maelstrom-lui-room) sender timestamp-ms content)
   (let ((lui-time-stamp-time (seconds-to-time (/ timestamp-ms 1000.0))))
     (lui-insert-with-text-properties
-     (concat (matrix-room-fontify-sender room sender) "\n"
+     (concat (maelstrom-room-fontify-sender room sender) "\n"
              (map-elt content 'body)
              "\n")
      'not-tracked-p nil)))
 
-(cl-defmethod matrix-room-handle-text-message :after ((room matrix-lui-room) sender timestamp-ms content)
-  (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
+(cl-defmethod maelstrom-room-handle-text-message :after ((room maelstrom-lui-room) sender timestamp-ms content)
+  (maelstrom-lui-room-handle-basic-message room sender timestamp-ms content))
 
-(cl-defmethod matrix-room-handle-notice-message :after ((room matrix-lui-room) sender timestamp-ms content)
-  (matrix-lui-room-handle-basic-message room sender timestamp-ms content))
+(cl-defmethod maelstrom-room-handle-notice-message :after ((room maelstrom-lui-room) sender timestamp-ms content)
+  (maelstrom-lui-room-handle-basic-message room sender timestamp-ms content))
 
-(cl-defmethod matrix-room-pre-handle-events ((room matrix-lui-room) manual)
+(cl-defmethod maelstrom-room-pre-handle-events ((room maelstrom-lui-room) manual)
   (when manual
     (oset room :old-marker lui-output-marker)
     (set-marker lui-output-marker (point-min))))
 
-(cl-defmethod matrix-room-post-handle-events ((room matrix-lui-room) manual)
+(cl-defmethod maelstrom-room-post-handle-events ((room maelstrom-lui-room) manual)
   (when manual
-    (matrix-log-debug room "Setting output marker back to %s"
+    (maelstrom-log-debug room "Setting output marker back to %s"
                       (oref room old-marker))
     (setq lui-output-marker (oref room old-marker))))
 
-(provide 'matrix-lui-room)
+(provide 'maelstrom-lui-room)
 
-;;; matrix-lui-room.el ends here
+;;; maelstrom-lui-room.el ends here

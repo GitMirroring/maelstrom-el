@@ -1,4 +1,4 @@
-;;; matrix-transport.el --- Transports -*- lexical-binding: t; -*-
+;;; maelstrom-tests.el --- Tests for matrix.el
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -26,24 +26,9 @@
 
 ;;; Code:
 
-(require 'eieio-base)
-(require 'matrix-logger)
+(require 'maelstrom-api)
+(require 'ert)
 
-;; TODO We'll need to handle timeout by hand, since url-retrieve doesn't support it.
-(defclass matrix-transport (matrix-logged)
-  ((timeout :initarg :timeout
-            :initform nil
-            :documentation "Timeout, in seconds, of the server connections.")))
+(provide 'maelstrom-tests)
 
-;; Only pass the json-decoded data
-
-(cl-defgeneric matrix-transport-send ((tport matrix-transport) method path
-                                      &key query-params content headers
-                                      callback)
-  )
-
-(cl-defgeneric matrix-transport-cancel ((tport matrix-transport)))
-
-(provide 'matrix-transport)
-
-;;; matrix-transport.el ends here
+;;; maelstrom-tests.el ends here

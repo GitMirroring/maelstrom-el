@@ -1,4 +1,4 @@
-;;; matrix-alert-notifier.el --- Notifications through alert -*- lexical-binding: t; -*-
+;;; maelstrom-alert-notifier.el --- Notifications through alert -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2017 Ian Dunn
 
@@ -26,20 +26,20 @@
 
 ;;; Code:
 
-(require 'matrix-notifier)
+(require 'maelstrom-notifier)
 (require 'alert)
 
-(declare-function matrix-room-name "matrix-room.el")
+(declare-function maelstrom-room-name "maelstrom-room.el")
 
 ;; Extra settings: severity icon category buffer mode data style persistent never-persist
-(defclass matrix-alert-notifier (matrix-notifier)
+(defclass maelstrom-alert-notifier (maelstrom-notifier)
   ())
 
-(cl-defmethod matrix-notifier-notify ((notifier matrix-alert-notifier) text source-room)
+(cl-defmethod maelstrom-notifier-notify ((notifier maelstrom-alert-notifier) text source-room)
   (apply 'alert text
-         :title (matrix-room-name source-room)
+         :title (maelstrom-room-name source-room)
          (oref notifier extra-settings)))
 
-(provide 'matrix-alert-notifier)
+(provide 'maelstrom-alert-notifier)
 
-;;; matrix-alert-notifier.el ends here
+;;; maelstrom-alert-notifier.el ends here
