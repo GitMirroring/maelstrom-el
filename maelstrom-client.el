@@ -30,6 +30,7 @@
 (require 'maelstrom-logger)
 (require 'auth-source)
 (require 'maelstrom-util)
+(require 'maelstrom-sync)
 
 (declare-function maelstrom-room-destroy "maelstrom-room.el")
 (declare-function maelstrom-room-make-member "maelstrom-room.el")
@@ -49,8 +50,6 @@
           :initform nil)
    (username :initarg :username
              :type string)
-   (sync-token :initarg :sync-token
-               :initform nil)
    (user-id :initarg :user-id
             :type string)
    (room-settings :initarg :room-settings
@@ -71,20 +70,8 @@ list will have the default settings merged with their own, with
 the room settings overriding the default settings.")
    (notifier :initarg :notifier
              :type maelstrom-notifier)
-   (sync-interval :initarg :sync-interval
-                  :type integer
-                  :initform 100
-                  :documentation "Sync interval, in ms.")
-   (sync-watchdog :initarg :sync-watchdog
-                  :type timer)
-   (max-sync-retries :initarg :max-sync-retries
-                     :type integer
-                     :initform 3
-                     :documentation "Maximum amount of retries before declaring connection lost.")
-   (sync-retries :initarg :sync-retries
-                 :type integer
-                 :initform 0
-                 :documentation "Current amount of sync retries.")))
+   (sync :initarg :sync
+         :type maelstrom-sync)))
 
 (cl-defmethod maelstrom-client-get-password ((client maelstrom-client))
   (when-let ((auth-source-creation-prompts
@@ -112,7 +99,7 @@ the room settings overriding the default settings.")
   (maelstrom-log-info client "Handling Client Login")
   (oset client :user-id (map-elt data 'user\_id))
   ;; Start the sync driver
-  (maelstrom-client-sync-driver client))
+  (maelstrom-sync-driver (oref client sync)))
 
 (cl-defmethod maelstrom-client-logout ((client maelstrom-client))
   (maelstrom-api-logout (oref client api)
@@ -124,9 +111,8 @@ the room settings overriding the default settings.")
    (lambda (_ room)
      (maelstrom-room-destroy room))
    (oref client rooms))
-  (cancel-timer (oref client sync-watchdog))
+  (maelstrom-sync-cancel (oref client sync))
   (oset client :user-id "")
-  (oset client :sync-token nil)
   (oset client :rooms nil))
 
 (defun maelstrom--get-data-from-state (state-list state-type)
@@ -176,69 +162,6 @@ the room settings overriding the default settings.")
     (seq-do (lambda (member) (maelstrom-room-make-member new-room member)) members)
     (map-put (oref client rooms) room-id new-room))
   (maelstrom-log-info client "Finished making room for %s" room-id))
-
-(cl-defmethod maelstrom-client-sync-driver ((client maelstrom-client))
-  "Drives sync requests.
-
-Repeatedly sends /sync queries."
-  (with-slots (api sync-token) client
-    (maelstrom-log-debug client "Calling sync driver")
-    (maelstrom-api-sync api (oref api sync-timeout)
-                        (apply-partially #'maelstrom-client-sync-handler client)
-                        :since sync-token)
-    (maelstrom-client-restart-watchdog client)))
-
-(cl-defmethod maelstrom-client-restart-watchdog ((client maelstrom-client))
-  (with-slots (sync-watchdog) client
-    ;; Activate the watchdog
-    (cancel-timer sync-watchdog)
-    (maelstrom-log-debug client "Repeat Interval: %s"
-                         (timer--repeat-delay sync-watchdog))
-    (timer-set-time sync-watchdog
-                    (timer-relative-time (current-time)
-                                         (timer--repeat-delay sync-watchdog))
-                    (timer--repeat-delay sync-watchdog))
-    (timer-activate sync-watchdog)))
-
-(cl-defmethod maelstrom-client-sync-handler ((client maelstrom-client) data)
-  "DATA contains the response from the server."
-  (unless (string-empty-p (oref client user-id))
-    (maelstrom-log-info client "Calling Sync Handler")
-
-    ;; NIL data means there was an error.
-    (when data
-      ;; Reset the sync retries and watchdog
-      (oset client :sync-retries 0)
-      (maelstrom-log-debug client "Cancelling watchdog timer")
-      (cancel-timer (oref client sync-watchdog))
-
-      ;; Store next_batch
-      (maelstrom-log-debug client "Setting sync token to %s" (map-elt data 'next\_batch))
-      (oset client :sync-token (map-elt data 'next\_batch))
-      (maelstrom-log-debug client "Got sync data %s" data)
-
-      ;; TODO Handle presence
-
-      ;; Parse DATA, calling room-*-handler for each type
-      (map-let (join leave invite) (map-elt data 'rooms)
-        (seq-do (lambda (data) (maelstrom-client-room-join-handler client data)) join)
-        (seq-do (lambda (data) (maelstrom-client-room-leave-handler client data)) leave)
-        (seq-do (lambda (data) (maelstrom-client-room-invite-handler client data)) invite))
-
-      ;; Call sync-handler again
-      (run-at-time (/ (oref client sync-interval) 1000.0) nil 'maelstrom-client-sync-driver client))))
-
-(cl-defmethod maelstrom-client--sync-watchdog ((client maelstrom-client))
-  "Called when CLIENT has waited too long for a sync response."
-  (maelstrom-api-cancel-request (oref client api))
-  (cl-incf (oref client sync-retries))
-  ;; If we haven't exceeded the max retries yet, try again
-  (if (< (oref client sync-retries)
-         (oref client max-sync-retries))
-      (maelstrom-client-sync-driver client)
-    (message "Maelstrom: Max sync retries exceeded; logging out")
-    ;; We don't have a connection, so don't bother sending the logout command
-    (maelstrom-client-handle-logout client)))
 
 (cl-defmethod maelstrom-client-room-join-handler ((client maelstrom-client) data)
   "Handle a join.
@@ -299,14 +222,15 @@ DATA is an alist with the car as the room name symbol."
       (string-equal (oref room name) name))
     (oref client rooms))))
 
-(cl-defmethod maelstrom-client-set-watchdog ((client maelstrom-client) watchdog timeout)
-  ;; Set this to go off at the next interval of TIMEOUT
-  (timer-set-time watchdog
-                  (timer-next-integral-multiple-of-time (current-time) timeout)
-                  timeout)
-  (timer-set-function watchdog 'maelstrom-client--sync-watchdog (list client))
-  (timer-activate watchdog t) ;; Make watchdog inactive to start
-  (oset client sync-watchdog watchdog))
+(cl-defmethod maelstrom-client-sync-callback ((client maelstrom-client) data)
+  "Handle room data in DATA."
+  ;; TODO Handle presence
+
+  ;; Parse DATA, calling room-*-handler for each type
+  (map-let (join leave invite) (map-elt data 'rooms)
+    (seq-do (lambda (data) (maelstrom-client-room-join-handler client data)) join)
+    (seq-do (lambda (data) (maelstrom-client-room-leave-handler client data)) leave)
+    (seq-do (lambda (data) (maelstrom-client-room-invite-handler client data)) invite)))
 
 (provide 'maelstrom-client)
 

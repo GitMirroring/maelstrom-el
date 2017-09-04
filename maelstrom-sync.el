@@ -1,0 +1,136 @@
+;;; maelstrom-sync.el --- Handles sync requests and responses -*- lexical-binding: t; -*-
+
+;; Copyright (c) 2017 Ian Dunn
+
+;; Author: Ian Dunn <dunni@gnu.org>
+;; Version: 1.0
+
+;; This file is NOT part of GNU Emacs.
+
+;; This program is free software; you can redistribute it and/or modify it under
+;; the terms of the GNU General Public License as published by the Free Software
+;; Foundation; either version 3, or (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful, but WITHOUT
+;; ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+;; FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+;; details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;;; Code:
+
+(require 'maelstrom-api)
+
+(defclass maelstrom-sync (maelstrom-logged)
+  ((api :initarg :api
+        :type maelstrom-api)
+   (sync-token :initarg :sync-token
+               :initform nil)
+   (sync-interval :initarg :sync-interval
+                  :type integer
+                  :initform 100
+                  :documentation "Sync interval, in ms.")
+   (sync-watchdog :initarg :sync-watchdog
+                  :type timer)
+   (max-sync-retries :initarg :max-sync-retries
+                     :type integer
+                     :initform 3
+                     :documentation "Maximum amount of retries before declaring connection lost.")
+   (sync-retries :initarg :sync-retries
+                 :type integer
+                 :initform 0
+                 :documentation "Current amount of sync retries.")
+   (callback :initarg :callback
+             :type function
+             :initform #'identity
+             :documentation "Called during sync to handle room data.
+
+Should take just one argument, which is the raw json-decoded data.")
+   (watchdog-timeout-callback :initarg :watchdog-timeout-callback
+                              :type function
+                              :initform #'identity
+                              :documentation
+                              "Called when the watchdog detects enough failed sync attempts.
+
+Should be a function of no arguments.")))
+
+(cl-defmethod maelstrom-sync-cancel-watchdog ((sync maelstrom-sync))
+  (cancel-timer (oref sync sync-watchdog)))
+
+(cl-defmethod maelstrom-sync-cancel ((sync maelstrom-sync))
+  (maelstrom-sync-cancel-watchdog sync)
+  (oset sync :sync-token nil))
+
+(cl-defmethod maelstrom-sync-driver ((sync maelstrom-sync))
+  "Drives sync requests.
+
+Repeatedly sends /sync queries."
+  (with-slots (api sync-token) sync
+    (maelstrom-log-debug sync "Calling sync driver")
+    (maelstrom-api-sync api (oref api sync-timeout)
+                        (apply-partially #'maelstrom-sync-handler sync)
+                        :since sync-token)
+    (maelstrom-sync-restart-watchdog sync)))
+
+(cl-defmethod maelstrom-sync-restart-watchdog ((sync maelstrom-sync))
+  (maelstrom-sync-cancel-watchdog sync)
+  (with-slots (sync-watchdog) sync
+    ;; Activate the watchdog
+    (maelstrom-log-debug sync "Repeat Interval: %s"
+                         (timer--repeat-delay sync-watchdog))
+    (timer-set-time sync-watchdog
+                    (timer-relative-time (current-time)
+                                         (timer--repeat-delay sync-watchdog))
+                    (timer--repeat-delay sync-watchdog))
+    (timer-activate sync-watchdog)))
+
+(cl-defmethod maelstrom-sync-handler ((sync maelstrom-sync) data)
+  "DATA contains the response from the server."
+  (with-slots (callback sync-interval sync-retries) sync
+    (maelstrom-log-info sync "Calling Sync Handler")
+
+    ;; NIL data means there was an error.
+    (when data
+      ;; Reset the sync retries and watchdog
+      (oset sync :sync-retries 0)
+      (maelstrom-log-debug sync "Cancelling watchdog timer")
+      (maelstrom-sync-cancel-watchdog sync)
+
+      ;; Store next_batch
+      (maelstrom-log-debug sync "Setting sync token to %s" (map-elt data 'next\_batch))
+      (oset sync :sync-token (map-elt data 'next\_batch))
+      (maelstrom-log-debug sync "Got sync data %s" data)
+
+      (funcall callback data)
+
+      ;; Call sync-handler again
+      (run-at-time (/ sync-interval 1000.0) nil 'maelstrom-sync-driver sync))))
+
+(cl-defmethod maelstrom-sync--watchdog-driver ((sync maelstrom-sync))
+  "Called when CLIENT has waited too long for a sync response."
+  (with-slots (api sync-retries max-sync-retries watchdog-timeout-callback) sync
+    (maelstrom-api-cancel-request api)
+    (cl-incf sync-retries)
+    ;; If we haven't exceeded the max retries yet, try again
+    (if (< sync-retries max-sync-retries)
+        (maelstrom-sync-driver sync)
+      (message "Maelstrom: Max sync retries exceeded; logging out")
+      ;; We don't have a connection, so don't bother sending the logout command
+      (funcall watchdog-timeout-callback))))
+
+(cl-defmethod maelstrom-sync-set-watchdog ((sync maelstrom-sync) watchdog timeout)
+  ;; Set this to go off at the next interval of TIMEOUT
+  (timer-set-time watchdog
+                  (timer-next-integral-multiple-of-time (current-time) timeout)
+                  timeout)
+  (timer-set-function watchdog 'maelstrom-sync--watchdog-driver (list sync))
+  (timer-activate watchdog t) ;; Make watchdog inactive to start
+  (oset sync sync-watchdog watchdog))
+
+(provide 'maelstrom-sync)
+
+;;; maelstrom-sync.el ends here

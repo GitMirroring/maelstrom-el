@@ -24,15 +24,16 @@ notifiers = maelstrom-alert-notifier.el maelstrom-notify-notifier.el
 rooms = maelstrom-buffer-room.el maelstrom-lui-room.el maelstrom-sink-room.el
 
 SOURCE=maelstrom-logger.el maelstrom-transport.el maelstrom-api.el \
-	maelstrom-notifier.el maelstrom-client.el maelstrom-room.el \
-	maelstrom-user.el maelstrom.el \
+	maelstrom-sync.el maelstrom-notifier.el maelstrom-client.el \
+	maelstrom-room.el maelstrom-user.el maelstrom.el \
 	$(transports) $(rooms) $(notifiers)
 
 include $(emakedir)/base.mk
 
 maelstrom-logger.elc:
 maelstrom-api.elc: maelstrom-logger.elc
-maelstrom-client.elc: maelstrom-logger.elc maelstrom-api.elc
+maelstrom-client.elc: maelstrom-logger.elc maelstrom-api.elc maelstrom-sync.elc
+maelstrom-sync.elc: maelstrom-logger.elc maelstrom-api.elc
 maelstrom-room.elc: maelstrom-logger.elc maelstrom-client.elc
 maelstrom-user.elc: maelstrom-logger.elc maelstrom-room.elc
 maelstrom.elc: maelstrom-logger.elc maelstrom-client.elc maelstrom-buffer-room.elc

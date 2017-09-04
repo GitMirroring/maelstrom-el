@@ -33,6 +33,7 @@
 (require 'maelstrom-client)
 (require 'maelstrom-buffer-room)
 (require 'maelstrom-user)
+(require 'maelstrom-sync)
 
 (defvar maelstrom-registered-clients (make-hash-table :test #'equal))
 (defvar maelstrom-default-client nil)
@@ -61,9 +62,6 @@
   (unless (and transport-type
                (require transport-type nil t))
     (error "Must specify a valid transport type"))
-  ;; (unless (and room-type
-  ;;              (require room-type nil t))
-  ;;   (error "Must specify a valid room type"))
   (let* ((new-logger (maelstrom-logger
                       :logged-levels logged-levels
                       :log-buffer-name (format "%s - %s"
@@ -81,19 +79,31 @@
                                  :logger new-logger
                                  :sync-timeout sync-timeout-ms
                                  :tport new-transport))
+         (new-sync (maelstrom-sync :api new-api
+                                   :logger new-logger
+                                   :sync-interval sync-interval
+                                   :max-sync-retries max-sync-retries))
          (watchdog (timer-create))
          (new-client (maelstrom-client :name name
                                        :api new-api
                                        :logger new-logger
                                        :username username
                                        :room-settings room-settings
-                                       :notifier new-notifier
-                                       :sync-interval sync-interval
-                                       :max-sync-retries max-sync-retries)))
+                                       :notifier new-notifier)))
+
+    ;; Finish settings up the sync handler
+    (oset new-sync :callback
+          (apply-partially 'maelstrom-client-sync-callback new-client))
+    (oset new-sync :watchdog-timeout-callback
+          (apply-partially 'maelstrom-client-logout new-client))
+
     ;; The server won't respond for exactly the sync timeout, so give a little
     ;; extra so the watchdog doesn't kill it too soon
-    (maelstrom-client-set-watchdog new-client watchdog (+ (/ sync-timeout-ms 1000.0)
+    (maelstrom-sync-set-watchdog new-sync watchdog (+ (/ sync-timeout-ms 1000.0)
                                                           10))
+
+    (oset new-client :sync new-sync)
+
     (map-put maelstrom-registered-clients name new-client)
     (when default
       (setq maelstrom-default-client new-client))))
