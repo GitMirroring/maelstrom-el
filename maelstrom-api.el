@@ -56,7 +56,8 @@
 
 (cl-defmethod maelstrom-api-reset-state ((api maelstrom-api))
   "Reset the internal state of API."
-  (oset api access-token ""))
+  (oset api access-token "")
+  (maelstrom-api-cancel-request api))
 
 (cl-defmethod maelstrom-api-create-endpoint ((api maelstrom-api) api-path path)
   ;; Everything should have a '/' already
