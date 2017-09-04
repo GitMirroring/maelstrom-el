@@ -23,6 +23,8 @@
 
 ;;; Commentary:
 
+;; Not intended to be abstract.
+
 ;;; Code:
 
 (require 'maelstrom-api)
@@ -73,8 +75,6 @@
             :documentation "List of members (users) of this room.")
    (last-batch :initarg :last-batch
                :initform "")
-   (notifier :initarg :notifier
-             :type maelstrom-notifier)
    ;; Default chosen at random
    (num-msgs-to-load :initarg :num-msgs-to-load
                      :type integer
@@ -83,6 +83,8 @@
          :initform nil
          :type boolean
          :documentation "Whether the room should receive events as they are received.")
+   (notifier :initarg :notifier
+             :type maelstrom-notifier)
    (suppress-notifications :initarg :suppress-notifications
                            :initform nil
                            :type boolean
@@ -250,7 +252,7 @@
   (maelstrom-log-info room "[%s] Got Avatar Event" (maelstrom-room-name room))
   (maelstrom-log-debug room "Avatar Event in Room %s - %s" (maelstrom-room-name room) event))
 
-(cl-defmethod maelstrom-room-handle-message-event ((room maelstrom-room) message &key manual)
+(cl-defmethod maelstrom-room-handle-message-event ((room maelstrom-room) message &key _manual)
   (map-let (sender ('origin\_server\_ts ts) content) message
     (maelstrom-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
     (pcase (map-elt content 'msgtype)

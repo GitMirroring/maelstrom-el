@@ -98,7 +98,7 @@ This function should be called while ROOM's buffer is current."
       (cl-call-next-method))))
 
 (cl-defmethod maelstrom-room-handle-message-event :before ((room maelstrom-buffer-room) message &key manual)
-  (map-let (sender ('origin\_server\_ts ts) content) message
+  (map-let (sender content) message
     ;; Don't display notifications if:
     ;; - We're manually loading events
     ;; - Notifications are suppressed for this room (which will happen if the

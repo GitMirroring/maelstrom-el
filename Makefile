@@ -35,12 +35,13 @@ maelstrom-api.elc: maelstrom-logger.elc
 maelstrom-client.elc: maelstrom-logger.elc maelstrom-api.elc
 maelstrom-room.elc: maelstrom-logger.elc maelstrom-client.elc
 maelstrom-user.elc: maelstrom-logger.elc maelstrom-room.elc
-maelstrom.elc: maelstrom-logger.elc maelstrom-client.elc maelstrom-room.elc
+maelstrom.elc: maelstrom-logger.elc maelstrom-client.elc maelstrom-buffer-room.elc
 maelstrom-notifier.elc: maelstrom-logger.elc
 maelstrom-transport.elc: maelstrom-logger.elc
 
 maelstrom-request-transport.elc maelstrom-url-transport.elc: maelstrom-transport.elc
 maelstrom-alert-notifier.elc maelstrom-notify-notifier.elc: maelstrom-notifier.elc
-maelstrom-lui-room.elc: maelstrom-room.elc
+maelstrom-lui-room.elc:  maelstrom-buffer-room.elc maelstrom-room.elc
+maelstrom-buffer-room.elc: maelstrom-room.elc
 
 include $(emakedir)/ptargets.mk
