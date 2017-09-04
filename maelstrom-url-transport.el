@@ -55,8 +55,8 @@
           (url-hexify-string (format "%s" (cdr param-cons)))))
 
 (cl-defmethod maelstrom-transport-send ((tport maelstrom-url-transport) method path
-                                     &key query-params content headers
-                                     callback)
+                                        &key query-params content headers
+                                        callback)
   (let* ((url-request-extra-headers headers)
          (url-request-data content)
          (url-request-method (upcase method))

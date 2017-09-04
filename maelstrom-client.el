@@ -68,9 +68,9 @@
    (sync-watchdog :initarg :sync-watchdog
                   :type timer)
    (max-sync-retries :initarg :max-sync-retries
-                 :type integer
-                 :initform 3
-                 :documentation "Maximum amount of retries before declaring connection lost.")
+                     :type integer
+                     :initform 3
+                     :documentation "Maximum amount of retries before declaring connection lost.")
    (sync-retries :initarg :sync-retries
                  :type integer
                  :initform 0
@@ -95,7 +95,7 @@
   (let* ((username (oref client username))
          (password (maelstrom-client-get-password client)))
     (maelstrom-api-login-password (oref client api) username password
-                               :callback (apply-partially 'maelstrom-client-handle-login client))))
+                                  :callback (apply-partially 'maelstrom-client-handle-login client))))
 
 ;; Second argument is API, which we don't need
 (cl-defmethod maelstrom-client-handle-login ((client maelstrom-client) _api data)
@@ -106,7 +106,7 @@
 
 (cl-defmethod maelstrom-client-logout ((client maelstrom-client))
   (maelstrom-api-logout (oref client api)
-                     :callback (apply-partially 'maelstrom-client-handle-logout client)))
+                        :callback (apply-partially 'maelstrom-client-handle-logout client)))
 
 (cl-defmethod maelstrom-client-handle-logout ((client maelstrom-client) &rest _args)
   (maelstrom-log-info client "Handling Client Logout")
@@ -160,8 +160,8 @@ Repeatedly sends /sync queries."
   (with-slots (api sync-token) client
     (maelstrom-log-debug client "Calling sync driver")
     (maelstrom-api-sync api (oref api sync-timeout)
-                     (apply-partially #'maelstrom-client-sync-handler client)
-                     :since sync-token)
+                        (apply-partially #'maelstrom-client-sync-handler client)
+                        :since sync-token)
     (maelstrom-client-restart-watchdog client)))
 
 (cl-defmethod maelstrom-client-restart-watchdog ((client maelstrom-client))
@@ -169,7 +169,7 @@ Repeatedly sends /sync queries."
     ;; Activate the watchdog
     (cancel-timer sync-watchdog)
     (maelstrom-log-debug client "Repeat Interval: %s"
-                      (timer--repeat-delay sync-watchdog))
+                         (timer--repeat-delay sync-watchdog))
     (timer-set-time sync-watchdog
                     (timer-relative-time (current-time)
                                          (timer--repeat-delay sync-watchdog))

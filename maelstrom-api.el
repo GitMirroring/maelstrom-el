@@ -76,29 +76,29 @@
   (maelstrom-log-error api (error-message-string error-thrown)))
 
 (cl-defmethod maelstrom-api-request ((api maelstrom-api) method path
-                                  &key query-params content headers
-                                  (api-path "/_matrix/client/r0") callback)
+                                     &key query-params content headers
+                                     (api-path "/_matrix/client/r0") callback)
   (unless (assoc "Content-Type" headers)
     (map-put headers "Content-Type" "application/json")
     (setq content (json-encode content)))
   (maelstrom-log-debug api
-                    "Parameters - type: %s, params: %s, content: %s, headers: %s"
-                    (upcase method)
-                    (maelstrom-api-query-params api query-params)
-                    content
-                    headers)
+                       "Parameters - type: %s, params: %s, content: %s, headers: %s"
+                       (upcase method)
+                       (maelstrom-api-query-params api query-params)
+                       content
+                       headers)
   (maelstrom-transport-send (oref api tport) method
-                         (maelstrom-api-create-endpoint api api-path path)
-                         :query-params (maelstrom-api-query-params api query-params)
-                         :content content
-                         :headers headers
-                         :callback callback))
+                            (maelstrom-api-create-endpoint api api-path path)
+                            :query-params (maelstrom-api-query-params api query-params)
+                            :content content
+                            :headers headers
+                            :callback callback))
 
 (cl-defmethod maelstrom-api-get ((api maelstrom-api) path &key query-params callback (api-path "/_matrix/client/r0"))
   (maelstrom-api-request api "GET" path
-                      :query-params query-params
-                      :callback callback
-                      :api-path api-path))
+                         :query-params query-params
+                         :callback callback
+                         :api-path api-path))
 
 (cl-defmethod maelstrom-api-default-callback ((api maelstrom-api) data)
   ;; Ignore this for now, but it might be used later.
@@ -108,20 +108,20 @@
 (cl-defmethod maelstrom-api-put ((api maelstrom-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'maelstrom-api-default-callback api)))
   (maelstrom-api-request api "PUT" path
-                      :query-params query-params
-                      :content content
-                      :callback callback
-                      :api-path api-path
-                      :headers headers))
+                         :query-params query-params
+                         :content content
+                         :callback callback
+                         :api-path api-path
+                         :headers headers))
 
 (cl-defmethod maelstrom-api-post ((api maelstrom-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'maelstrom-api-default-callback api)))
   (maelstrom-api-request api "POST" path
-                      :query-params query-params
-                      :callback callback
-                      :content content
-                      :api-path api-path
-                      :headers headers))
+                         :query-params query-params
+                         :callback callback
+                         :content content
+                         :api-path api-path
+                         :headers headers))
 
 (cl-defmethod maelstrom-api-cancel-request ((api maelstrom-api))
   (maelstrom-transport-cancel (oref api tport)))
@@ -138,14 +138,14 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                  (oset api :access-token token)
                  (when callback (funcall callback api data)))))))
     (maelstrom-api-post api "/login"
-                     :content (cons `("type" . ,login-type) arg-list)
-                     :callback (apply-partially cb api callback))))
+                        :content (cons `("type" . ,login-type) arg-list)
+                        :callback (apply-partially cb api callback))))
 
 (cl-defmethod maelstrom-api-login-password ((api maelstrom-api) username password &key callback)
   (maelstrom-api-login api "m.login.password"
-                    `(("user"     . ,username)
-                      ("password" . ,password))
-                    :callback callback))
+                       `(("user"     . ,username)
+                         ("password" . ,password))
+                       :callback callback))
 
 (cl-defmethod maelstrom-api-logout ((api maelstrom-api) &key callback)
   (let ((cb (cl-function
@@ -154,10 +154,10 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                (maelstrom-api-reset-state api)
                (when callback (funcall callback api))))))
     (maelstrom-api-post api "/logout"
-                     :callback (apply-partially cb api callback))))
+                        :callback (apply-partially cb api callback))))
 
 (cl-defmethod maelstrom-api-sync ((api maelstrom-api) timeout-ms callback
-                               &key since filter full-state set-presence)
+                                  &key since filter full-state set-presence)
   (let ((query-params `(("timeout" . ,(number-to-string timeout-ms)))))
     (when since
       (map-put query-params "since" since))
@@ -168,8 +168,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when set-presence
       (map-put query-params "set_presence" set-presence))
     (maelstrom-api-get api "/sync"
-                    :query-params query-params
-                    :callback callback)))
+                       :query-params query-params
+                       :callback callback)))
 
 ;; TODO Handle Responses for each of these; return it to the user or run a callback
 (cl-defmethod maelstrom-api-create-room ((api maelstrom-api) &key room-id public invitees)
@@ -184,15 +184,15 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (maelstrom-api-post api (format "/join/%s" room-id)))
 
 (cl-defmethod maelstrom-api-send-state-event ((api maelstrom-api) room-id event-type
-                                           content &key state-key timestamp)
+                                              content &key state-key timestamp)
   (let ((path (format "/rooms/%s/state/%s%s" room-id event-type
                       (when state-key (format "/%s" state-key))))
         (query-params ()))
     (when timestamp
       (map-put query-params "ts" timestamp))
     (maelstrom-api-put api path
-                    :content content
-                    :query-params query-params)))
+                       :content content
+                       :query-params query-params)))
 
 ;; NOTE In general, we shouldn't need to set timestamp manually
 ;;      Would help to have it documented, nonetheless
@@ -204,8 +204,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when timestamp
       (map-put query-params "ts" timestamp))
     (maelstrom-api-put api path
-                    :content content
-                    :query-params query-params)))
+                       :content content
+                       :query-params query-params)))
 
 (cl-defmethod maelstrom-api-send-message ((api maelstrom-api) room-id body &key (msg-type "m.text") timestamp)
   (let ((final-content `(("msgtype" . ,msg-type)
@@ -215,7 +215,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
      final-content :timestamp timestamp)))
 
 (cl-defmethod maelstrom-api-send-content ((api maelstrom-api) room-id item-url
-                                       item-name msg-type &key info timestamp)
+                                          item-name msg-type &key info timestamp)
   (let ((content
          `(("url" . ,item-url)
            ("msgtype" . ,msg-type)
@@ -224,7 +224,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (maelstrom-api-send-message-event api room-id "m.room.message" content :timestamp timestamp)))
 
 (cl-defmethod maelstrom-api-send-location ((api maelstrom-api) room-id geo-uri name
-                                        &key thumb-info thumb-url timestamp)
+                                           &key thumb-info thumb-url timestamp)
   (let ((content
          `(("geo_uri" . ,geo-uri)
            ("msgtype" . "m.location")
@@ -237,7 +237,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 ;; TOKEN is typically prev_batch
 (cl-defmethod maelstrom-api-get-room-messages ((api maelstrom-api) room-id token direction
-                                            &key (limit 10) to callback)
+                                               &key (limit 10) to callback)
   (let ((params `(("roomId" . ,room-id)
                   ("from"   . ,token)
                   ("dir"    . ,direction)
@@ -248,8 +248,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                  (funcall callback data))))))
     (when to (map-put params "to" to))
     (maelstrom-api-get api (format "/rooms/%s/messages" room-id)
-                    :query-params params
-                    :callback (apply-partially cb callback))))
+                       :query-params params
+                       :callback (apply-partially cb callback))))
 
 (cl-defmethod maelstrom-api-get-room-name ((api maelstrom-api) room-id)
   (map-elt (maelstrom-api-get api (format "/rooms/%s/state/m.room.name" room-id)) 'name))
@@ -279,7 +279,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (maelstrom-api-get api (format "/rooms/%s/state/m.room.member/%s" room-id user-id) :callback nil))
 
 (cl-defmethod maelstrom-api-set-membership ((api maelstrom-api) room-id user-id membership
-                                         &key (reason "") profile timestamp)
+                                            &key (reason "") profile timestamp)
   (let ((body `(("membership" . ,membership)
                 ("reason"     . ,reason))))
     (when-let (display-name (map-elt profile 'display-name))
@@ -287,19 +287,19 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when-let (avatar-url (map-elt profile 'avatar-url))
       (map-put body "avatar_url" avatar-url))
     (maelstrom-api-send-state-event api room-id "m.room.member" body
-                                 :state-key user-id
-                                 :timestamp timestamp)))
+                                    :state-key user-id
+                                    :timestamp timestamp)))
 
 (cl-defmethod maelstrom-api-ban-user ((api maelstrom-api) room-id user-id &key (reason ""))
   (let ((body `(("user_id" . ,user-id)
                 ("reason"  . ,reason))))
     (maelstrom-api-post api (format "/rooms/%s/ban" room-id)
-                     :content body)))
+                        :content body)))
 
 (cl-defmethod maelstrom-api-unban-user ((api maelstrom-api) room-id user-id)
   (let ((body `(("user_id" . ,user-id))))
     (maelstrom-api-post api (format "/rooms/%s/unban" room-id)
-                     :content body)))
+                        :content body)))
 
 (cl-defmethod maelstrom-api-get-user-tags ((api maelstrom-api) user-id room-id)
   (maelstrom-api-get api (format "/user/%s/rooms/%s/tags" user-id room-id)))
@@ -314,15 +314,15 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
           (order `(("order" . ,order)))
           (t nil))))
     (maelstrom-api-put api (format "/user/%s/rooms/%s/tags/%s" user-id room-id tag)
-                    :content content)))
+                       :content content)))
 
 (cl-defmethod maelstrom-api-set-account-data ((api maelstrom-api) user-id type account-data)
   (maelstrom-api-put api (format "/user/%s/account_data/%s" user-id type)
-                  :content account-data))
+                     :content account-data))
 
 (cl-defmethod maelstrom-api-set-room-account-data ((api maelstrom-api) user-id room-id type account-data)
   (maelstrom-api-put api (format "/user/%s/rooms/%s/account_data/%s" user-id room-id type)
-                  :content account-data))
+                     :content account-data))
 
 (cl-defmethod maelstrom-api-get-room-state ((api maelstrom-api) room-id)
   (maelstrom-api-get api (format "/rooms/%s/state" room-id)))
@@ -335,8 +335,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod maelstrom-api-upload-media ((api maelstrom-api) content content-type)
   (maelstrom-api-post api "" :content content
-                   :content-type `(("Content-type" . ,content-type))
-                   :api-path "/_matrix/media/r0/upload"))
+                      :content-type `(("Content-type" . ,content-type))
+                      :api-path "/_matrix/media/r0/upload"))
 
 (cl-defmethod maelstrom-api-get-display-name ((api maelstrom-api) user-id)
   (let ((resp (maelstrom-api-get api (format "/profile/%s/displayname" user-id))))
@@ -344,7 +344,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod maelstrom-api-set-display-name ((api maelstrom-api) user-id display-name)
   (maelstrom-api-put api (format "/profile/%s/displayname" user-id)
-                  :content `(("displayname" . ,display-name))))
+                     :content `(("displayname" . ,display-name))))
 
 (cl-defmethod maelstrom-api-get-avatar-url ((api maelstrom-api) user-id)
   (let ((resp (maelstrom-api-get api (format "/profile/%s/avatar_url" user-id))))
@@ -352,7 +352,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod maelstrom-api-set-avatar-url ((api maelstrom-api) user-id avatar-url)
   (maelstrom-api-put api (format "/profile/%s/avatar_url" user-id)
-                  :content `(("avatar_url" . ,avatar-url))))
+                     :content `(("avatar_url" . ,avatar-url))))
 
 (cl-defmethod maelstrom-api-get-room-id ((api maelstrom-api) room-alias)
   (let ((resp (maelstrom-api-get api (format "/directory/room/%s" room-alias))))
@@ -360,7 +360,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod maelstrom-api-set-room-alias ((api maelstrom-api) room-id room-alias)
   (maelstrom-api-put api (format "/directory/room/%s" room-alias)
-                  :content `(("room_id" . ,room-id))))
+                     :content `(("room_id" . ,room-id))))
 
 (cl-defmethod maelstrom-api-remove-room-alias ((api maelstrom-api) room-alias)
   (maelstrom-api-request api "DELETE" (format "/directory/room/%s" room-alias)))
@@ -370,8 +370,8 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod maelstrom-api-send-typing ((api maelstrom-api) room-id user-id typing &key timeout-ms)
   (maelstrom-api-put api (format "/rooms/%s/typing/%s" room-id user-id)
-                  :content `(("timeout" . ,timeout-ms)
-                             ("typing"  . ,typing))))
+                     :content `(("timeout" . ,timeout-ms)
+                                ("typing"  . ,typing))))
 
 (provide 'maelstrom-api)
 ;;; maelstrom-api.el ends here

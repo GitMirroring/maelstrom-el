@@ -74,7 +74,7 @@
 (cl-defmethod maelstrom-room-post-handle-events ((room maelstrom-lui-room) manual)
   (when manual
     (maelstrom-log-debug room "Setting output marker back to %s"
-                      (oref room old-marker))
+                         (oref room old-marker))
     (setq lui-output-marker (oref room old-marker))))
 
 (provide 'maelstrom-lui-room)

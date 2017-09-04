@@ -31,7 +31,7 @@
 ;;; Code:
 
 (require 'maelstrom-client)
-(require 'maelstrom-room)
+(require 'maelstrom-buffer-room)
 (require 'maelstrom-user)
 
 (defvar maelstrom-registered-clients (make-hash-table :test #'equal))
@@ -43,20 +43,20 @@
   :group 'applications)
 
 (cl-defun maelstrom-register-client (&key name default base-url username
-                                       room-type
-                                       room-settings
-                                       (sync-interval 100)
-                                       (sync-timeout-ms 30000)
-                                       (max-sync-retries 3)
-                                       (room-event-handling nil)
-                                       notifier-type
-                                       notifier-settings
-                                       notifier-extra-settings
-                                       transport-type
-                                       transport-settings
-                                       (logged-levels maelstrom-default-logged-levels)
-                                       (log-format (oref-default 'maelstrom-logger log-format))
-                                       (log-time-format (oref-default 'maelstrom-logger time-format)))
+                                          room-type
+                                          room-settings
+                                          (sync-interval 100)
+                                          (sync-timeout-ms 30000)
+                                          (max-sync-retries 3)
+                                          (room-event-handling nil)
+                                          notifier-type
+                                          notifier-settings
+                                          notifier-extra-settings
+                                          transport-type
+                                          transport-settings
+                                          (logged-levels maelstrom-default-logged-levels)
+                                          (log-format (oref-default 'maelstrom-logger log-format))
+                                          (log-time-format (oref-default 'maelstrom-logger time-format)))
   (unless (and notifier-type
                (require notifier-type nil t))
     (error "Must specify a valid notifier type"))
@@ -80,24 +80,24 @@
                               :logger new-logger
                               :extra-settings notifier-extra-settings notifier-settings))
          (new-api (maelstrom-api :base-url base-url
-                              :logger new-logger
-                              :sync-timeout sync-timeout-ms
-                              :tport new-transport))
+                                 :logger new-logger
+                                 :sync-timeout sync-timeout-ms
+                                 :tport new-transport))
          (watchdog (timer-create))
          (new-client (maelstrom-client :name name
-                                    :api new-api
-                                    :logger new-logger
-                                    :username username
-                                    :room-factory room-type
-                                    :room-settings room-settings
-                                    :room-event-handling room-event-handling
-                                    :notifier new-notifier
-                                    :sync-interval sync-interval
-                                    :max-sync-retries max-sync-retries)))
+                                       :api new-api
+                                       :logger new-logger
+                                       :username username
+                                       :room-factory room-type
+                                       :room-settings room-settings
+                                       :room-event-handling room-event-handling
+                                       :notifier new-notifier
+                                       :sync-interval sync-interval
+                                       :max-sync-retries max-sync-retries)))
     ;; The server won't respond for exactly the sync timeout, so give a little
     ;; extra so the watchdog doesn't kill it too soon
     (maelstrom-client-set-watchdog new-client watchdog (+ (/ sync-timeout-ms 1000.0)
-                                                       10))
+                                                          10))
     (map-put maelstrom-registered-clients name new-client)
     (when default
       (setq maelstrom-default-client new-client))))
@@ -118,20 +118,20 @@
                          ,logged-levels ,log-format ,log-time-format)
                  clients)
     (maelstrom-register-client :name name
-                            :default default
-                            :base-url base-url
-                            :username username
-                            :sync-interval sync-interval
-                            :room-type room-type
-                            :room-settings room-settings
-                            :notifier-type notifier-type
-                            :notifier-settings notifier-settings
-                            :notifier-extra-settings notifier-extra-settings
-                            :transport-type transport-type
-                            :transport-settings transport-settings
-                            :logged-levels logged-levels
-                            :log-format log-format
-                            :log-time-format log-time-format)))
+                               :default default
+                               :base-url base-url
+                               :username username
+                               :sync-interval sync-interval
+                               :room-type room-type
+                               :room-settings room-settings
+                               :notifier-type notifier-type
+                               :notifier-settings notifier-settings
+                               :notifier-extra-settings notifier-extra-settings
+                               :transport-type transport-type
+                               :transport-settings transport-settings
+                               :logged-levels logged-levels
+                               :log-format log-format
+                               :log-time-format log-time-format)))
 
 (defcustom maelstrom-default-registered-clients nil
   "List of clients to register on startup.

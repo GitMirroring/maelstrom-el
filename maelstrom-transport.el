@@ -38,8 +38,8 @@
 ;; Only pass the json-decoded data
 
 (cl-defgeneric maelstrom-transport-send ((tport maelstrom-transport) method path
-                                      &key query-params content headers
-                                      callback)
+                                         &key query-params content headers
+                                         callback)
   )
 
 (cl-defgeneric maelstrom-transport-cancel ((tport maelstrom-transport)))

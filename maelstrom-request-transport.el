@@ -47,8 +47,8 @@
     (funcall callback data)))
 
 (cl-defmethod maelstrom-transport-send ((tport maelstrom-request-transport) method path
-                                     &key query-params content headers
-                                     callback)
+                                        &key query-params content headers
+                                        callback)
   (let ((resp (request
                path
                :type (upcase method)
