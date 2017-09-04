@@ -29,6 +29,7 @@
 (require 'maelstrom-api)
 (require 'maelstrom-logger)
 (require 'auth-source)
+(require 'maelstrom-util)
 
 (declare-function maelstrom-room-destroy "maelstrom-room.el")
 (declare-function maelstrom-room-make-member "maelstrom-room.el")
@@ -52,15 +53,24 @@
                :initform nil)
    (user-id :initarg :user-id
             :type string)
-   (room-event-handling :initarg :room-event-handling
-                        :initform nil)
-   (room-factory :initarg :room-factory
-                 :initform #'maelstrom-room
-                 :type function)
    (room-settings :initarg :room-settings
                   :type list
-                  :documentation "Additional settings to pass to newly created rooms.")
-   (notifier :initarg :notifier)
+                  :documentation
+"Settings for new rooms.
+
+This should be an association list of the form (ROOM-ID-OR-NAME . PLIST).
+
+he plist is passed directly to the constructor for the room type.
+
+The only required key in PLIST is :type, which is the type of room to create.
+This should be the full class name.
+
+ROOM-ID-OR-NAME may also be the symbol 'default, which handles
+the settings of any room not in the list.  Rooms that are in the
+list will have the default settings merged with their own, with
+the room settings overriding the default settings.")
+   (notifier :initarg :notifier
+             :type maelstrom-notifier)
    (sync-interval :initarg :sync-interval
                   :type integer
                   :initform 100
@@ -131,6 +141,15 @@
      (string-equal (map-elt event 'type) state-type))
    state-list))
 
+(cl-defmethod maelstrom-client-get-settings-for-room ((client maelstrom-client) room-id name)
+  (maelstrom-log-debug client "Finding settings for room %s (name: %s)"
+                       room-id name)
+  (let ((default-settings (map-elt (oref client room-settings) 'default))
+        (room-settings (or (map-elt (oref client room-settings) room-id nil 'equal)
+                           (map-elt (oref client room-settings) name nil 'equal))))
+    (maelstrom-log-debug client "Found settings %s" room-settings)
+    (maelstrom-combine-plists default-settings room-settings)))
+
 (cl-defmethod maelstrom-client-add-room ((client maelstrom-client) room-id data)
   ;; data is a "Joined Room" object (see Matrix doc for details)
   (maelstrom-log-info client "Making room for %s" room-id)
@@ -138,7 +157,12 @@
          (name (map-nested-elt (maelstrom--get-data-from-state state "m.room.name") '(content name) (symbol-name room-id)))
          (aliases (map-nested-elt (maelstrom--get-data-from-state state "m.room.aliases") '(content aliases)))
          (members (maelstrom--get-multiple-from-state state "m.room.member"))
-         (new-room (apply (oref client room-factory)
+         (room-settings (maelstrom-client-get-settings-for-room client room-id name))
+         (room-type (plist-get room-settings :type))
+         ;; Can't have type in here
+         (final-settings (maelstrom-plist-delete room-settings :type))
+         (new-room (and (require room-type nil t)
+                        (apply room-type
                           :client client
                           :id room-id
                           :name name
@@ -146,7 +170,7 @@
                           :aliases aliases
                           :notifier (oref client notifier)
                           :logger (oref client logger)
-                          (oref client room-settings))))
+                          final-settings))))
     (maelstrom-log-debug client "Members: %s" members)
     ;; Add the members to the new room
     (seq-do (lambda (member) (maelstrom-room-make-member new-room member)) members)
@@ -208,9 +232,9 @@ Repeatedly sends /sync queries."
   "Called when CLIENT has waited too long for a sync response."
   (maelstrom-api-cancel-request (oref client api))
   (cl-incf (oref client sync-retries))
+  ;; If we haven't exceeded the max retries yet, try again
   (if (< (oref client sync-retries)
          (oref client max-sync-retries))
-      ;; If we haven't exceeded the max retries yet, try again
       (maelstrom-client-sync-driver client)
     (message "Maelstrom: Max sync retries exceeded; logging out")
     ;; We don't have a connection, so don't bother sending the logout command
@@ -285,4 +309,5 @@ DATA is an alist with the car as the room name symbol."
   (oset client sync-watchdog watchdog))
 
 (provide 'maelstrom-client)
+
 ;;; maelstrom-client.el ends here

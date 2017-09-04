@@ -43,12 +43,10 @@
   :group 'applications)
 
 (cl-defun maelstrom-register-client (&key name default base-url username
-                                          room-type
                                           room-settings
                                           (sync-interval 100)
                                           (sync-timeout-ms 30000)
                                           (max-sync-retries 3)
-                                          (room-event-handling nil)
                                           notifier-type
                                           notifier-settings
                                           notifier-extra-settings
@@ -63,9 +61,9 @@
   (unless (and transport-type
                (require transport-type nil t))
     (error "Must specify a valid transport type"))
-  (unless (and room-type
-               (require room-type nil t))
-    (error "Must specify a valid room type"))
+  ;; (unless (and room-type
+  ;;              (require room-type nil t))
+  ;;   (error "Must specify a valid room type"))
   (let* ((new-logger (maelstrom-logger
                       :logged-levels logged-levels
                       :log-buffer-name (format "%s - %s"
@@ -88,9 +86,7 @@
                                        :api new-api
                                        :logger new-logger
                                        :username username
-                                       :room-factory room-type
                                        :room-settings room-settings
-                                       :room-event-handling room-event-handling
                                        :notifier new-notifier
                                        :sync-interval sync-interval
                                        :max-sync-retries max-sync-retries)))
