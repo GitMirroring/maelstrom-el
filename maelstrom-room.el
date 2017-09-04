@@ -33,8 +33,6 @@
 (declare-function maelstrom-user "maelstrom-user.el")
 (declare-function maelstrom-user-display-name "maelstrom-user.el")
 
-(defvar-local maelstrom-current-room nil)
-
 (defgroup maelstrom-room ()
   "Customization settings for rooms."
   :prefix 'maelstrom-room
@@ -75,8 +73,6 @@
             :documentation "List of members (users) of this room.")
    (last-batch :initarg :last-batch
                :initform "")
-   (buffer :initarg :buffer
-           :initform nil)
    (notifier :initarg :notifier
              :type maelstrom-notifier)
    ;; Default chosen at random
@@ -99,57 +95,34 @@
   (maelstrom-api-send-message (maelstrom-room-api room) (oref room id) message :msg-type msg-type))
 
 (cl-defmethod maelstrom-room-handle-events ((room maelstrom-room) data &key manual)
-  ;; Temporarily suppress notifications if the user is already in the buffer for this room
-  (cl-letf (((oref room suppress-notifications) (or (oref room suppress-notifications)
-                                                    (eq (current-buffer) (maelstrom-room-buffer room)))))
-    (with-current-buffer (maelstrom-room-buffer room)
-      (maelstrom-room-pre-handle-events room manual)
-      (seq-do
-       (lambda (event)
-         (map-let (type content) event
-           (maelstrom-log-info room "Type: %s" type)
-           (maelstrom-log-debug room "Content: %s" content)
-           (pcase type
-             ('"m.room.message" (maelstrom-room-handle-message-event room event :manual manual))
-             ('"m.room.name" (maelstrom-room-handle-name-event room event))
-             ('"m.room.topic" (maelstrom-room-handle-topic-event room event))
-             ('"m.room.avatar" (maelstrom-room-handle-avatar-event room event)))))
-       data)
-      (maelstrom-room-post-handle-events room manual))))
+  (maelstrom-room-pre-handle-events room manual)
+  (seq-do
+   (lambda (event)
+     (map-let (type content) event
+       (maelstrom-log-info room "Type: %s" type)
+       (maelstrom-log-debug room "Content: %s" content)
+       (pcase type
+         ('"m.room.message" (maelstrom-room-handle-message-event room event :manual manual))
+         ('"m.room.name" (maelstrom-room-handle-name-event room event))
+         ('"m.room.topic" (maelstrom-room-handle-topic-event room event))
+         ('"m.room.avatar" (maelstrom-room-handle-avatar-event room event)))))
+   data)
+  (maelstrom-room-post-handle-events room manual))
 
 (cl-defmethod maelstrom-room-handle-ephemeral-events ((room maelstrom-room) data)
-  (with-current-buffer (maelstrom-room-buffer room)
-    (seq-do
-     (lambda (event)
-       (map-let (type) event
-         (maelstrom-log-info room "Ephemeral Event Type: %s" type)
-         (pcase type
-           ('"m.typing" (maelstrom-room-handle-typing-event room event)))))
-     data)))
-
-(cl-defmethod maelstrom-room-activate ((room maelstrom-room))
-  (unless (oref room live)
-    (with-current-buffer (maelstrom-room-make-buffer room)
-      (oset room buffer (current-buffer))
-      (setq maelstrom-current-room room)
-      (add-hook 'kill-buffer-hook 'maelstrom-kill-current-room nil t)
-      (add-hook 'post-self-insert-hook 'maelstrom-handle-typing-current-room nil t)
-      (maelstrom-room-load-events room)
-      (goto-char (point-max)))
-    (oset room live t)))
-
-(cl-defgeneric maelstrom-room-make-buffer ((room maelstrom-room))
-  (ignore room))
+  (seq-do
+   (lambda (event)
+     (map-let (type) event
+       (maelstrom-log-info room "Ephemeral Event Type: %s" type)
+       (pcase type
+         ('"m.typing" (maelstrom-room-handle-typing-event room event)))))
+   data))
 
 (cl-defmethod maelstrom-room-pre-handle-events ((room maelstrom-room) _manual)
   (ignore room))
 
 (cl-defmethod maelstrom-room-post-handle-events ((room maelstrom-room) _manual)
   (ignore room))
-
-(cl-defmethod maelstrom-room-buffer-name ((room maelstrom-room))
-  "Name of the buffer."
-  (format "*Maelstrom* - %s - %s" (oref (oref room client) name) (oref room name)))
 
 (cl-defmethod maelstrom-room-update-last-batch ((room maelstrom-room) last-batch)
   (oset room :last-batch last-batch))
@@ -168,17 +141,11 @@
                                   :limit num-msgs
                                   :callback (apply-partially callback room))))
 
-(defun maelstrom-room-load-message-for-current-room (num-msgs)
-  (interactive "NNumber of Messages to Load: ")
-  (maelstrom-room-load-events maelstrom-current-room num-msgs))
+(cl-defmethod maelstrom-room-activate ((room maelstrom-room))
+  (unless (oref room live)
+    (oset room live t)))
 
-(cl-defmethod maelstrom-room-buffer ((room maelstrom-room))
-  (get-buffer (maelstrom-room-buffer-name room)))
-
-(cl-defmethod maelstrom-room-deactivate ((room maelstrom-room) &optional (kill-buf t))
-  (when-let ((want-to-kill kill-buf)
-             (buf (maelstrom-room-buffer room)))
-    (kill-buffer buf))
+(cl-defmethod maelstrom-room-deactivate ((room maelstrom-room) &rest args)
   (oset room :live nil)
   (oset room :last-batch ""))
 
@@ -212,13 +179,6 @@
 (cl-defmethod maelstrom-room-live-p ((room maelstrom-room))
   (oref room live))
 
-(defun maelstrom-send-to-current-room (msg-str)
-  (maelstrom-room-send-message maelstrom-current-room msg-str))
-
-(defun maelstrom-kill-current-room (&optional kill-buf)
-  (when-let ((room maelstrom-current-room))
-    (maelstrom-room-deactivate room kill-buf)))
-
 (cl-defmethod maelstrom-room-name ((room maelstrom-room))
   (oref room name))
 
@@ -234,12 +194,6 @@
 
 (cl-defmethod maelstrom-room--sender-is-me-p ((room maelstrom-room) sender-id)
   (string-equal sender-id (maelstrom-room-user-id room)))
-
-(cl-defmethod maelstrom-room-switch-to-buffer ((room maelstrom-room) &optional other-window)
-  (let ((buf (maelstrom-room-buffer room)))
-    (if other-window
-        (switch-to-buffer-other-window buf)
-      (switch-to-buffer buf))))
 
 ;; Typing Notifications
 
@@ -281,9 +235,6 @@
     (setq maelstrom-room-continue-typing-timer
           (run-at-time nil 20 'maelstrom-room-start-typing room)))
   (maelstrom-room--restart-stop-timer room))
-
-(defun maelstrom-handle-typing-current-room ()
-  (maelstrom-room-handle-typing maelstrom-current-room))
 
 ;; Event Handling
 

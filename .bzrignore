@@ -1,6 +1,6 @@
 *.elc
 mk/local.mk
-matrix-autoloads.el
-matrix.info
-matrix.texi
-matrix.html
+maelstrom-autoloads.el
+maelstrom.info
+maelstrom.texi
+maelstrom.html

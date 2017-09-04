@@ -27,7 +27,7 @@
 ;;; Code:
 
 (require 'lui)
-(require 'maelstrom-room)
+(require 'maelstrom-buffer-room)
 
 (defvar lui-prompt-string "> ")
 
@@ -40,7 +40,7 @@
   (lui-set-prompt lui-prompt-string)
   (setq lui-input-function 'maelstrom-send-to-current-room))
 
-(defclass maelstrom-lui-room (maelstrom-room)
+(defclass maelstrom-lui-room (maelstrom-buffer-room)
   ((old-marker :initarg :old-marker
                :type marker)))
 
