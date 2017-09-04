@@ -83,19 +83,31 @@ This function should be called while ROOM's buffer is current."
   (add-hook 'kill-buffer-hook 'maelstrom-kill-current-room nil t)
   (add-hook 'post-self-insert-hook 'maelstrom-handle-typing-current-room nil t))
 
-(cl-defgeneric maelstrom-room-make-buffer ((room maelstrom-buffer-room))
-  (ignore room))
+(cl-defgeneric maelstrom-room-make-buffer ((_room maelstrom-buffer-room))
+  )
 
-(cl-defmethod maelstrom-room-handle-ephemeral-events :around ((room maelstrom-buffer-room) data)
+(cl-defmethod maelstrom-room-handle-ephemeral-events :around ((room maelstrom-buffer-room) _data)
   (with-current-buffer (maelstrom-room-buffer room)
     (cl-call-next-method)))
 
-(cl-defmethod maelstrom-room-handle-events :around ((room maelstrom-buffer-room) data &key manual)
+(cl-defmethod maelstrom-room-handle-events :around ((room maelstrom-buffer-room) _data &key _manual)
   ;; Temporarily suppress notifications if the user is already in the buffer for this room
   (cl-letf (((oref room suppress-notifications) (or (oref room suppress-notifications)
                                                     (eq (current-buffer) (maelstrom-room-buffer room)))))
     (with-current-buffer (maelstrom-room-buffer room)
       (cl-call-next-method))))
+
+(cl-defmethod maelstrom-room-handle-message-event :before ((room maelstrom-buffer-room) message &key manual)
+  (map-let (sender ('origin\_server\_ts ts) content) message
+    ;; Don't display notifications if:
+    ;; - We're manually loading events
+    ;; - Notifications are suppressed for this room (which will happen if the
+    ;;   room is the current buffer)
+    ;; - The sender is our current user name
+    (unless (or manual
+                (oref room suppress-notifications)
+                (maelstrom-room--sender-is-me-p room sender))
+      (maelstrom-room-notify room sender (map-elt content 'body)))))
 
 (provide 'maelstrom-buffer-room)
 

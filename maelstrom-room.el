@@ -135,17 +135,17 @@
                     (maelstrom-room-handle-events room (seq-reverse (map-elt data 'chunk)) :manual t)))
         (num-msgs (or num-msgs-to-load (oref room num-msgs-to-load))))
     (maelstrom-api-get-room-messages (maelstrom-room-api room)
-                                  (oref room id)
-                                  (oref room last-batch)
-                                  "b"
-                                  :limit num-msgs
-                                  :callback (apply-partially callback room))))
+                                     (oref room id)
+                                     (oref room last-batch)
+                                     "b"
+                                     :limit num-msgs
+                                     :callback (apply-partially callback room))))
 
 (cl-defmethod maelstrom-room-activate ((room maelstrom-room))
   (unless (oref room live)
     (oset room live t)))
 
-(cl-defmethod maelstrom-room-deactivate ((room maelstrom-room) &rest args)
+(cl-defmethod maelstrom-room-deactivate ((room maelstrom-room) &rest _args)
   (oset room :live nil)
   (oset room :last-batch ""))
 
@@ -160,12 +160,12 @@
                (avatar-url (or (map-elt content 'avatar\_url) ""))
                (name (or (map-elt content 'displayname user-id) user-id))
                (_ (maelstrom-log-debug room "Creating Member for room %s - Name: %s, Avatar: %s, ID: %s"
-                                    (oref room name) name avatar-url user-id))
+                                       (oref room name) name avatar-url user-id))
                (new-member (maelstrom-user :room room
-                                        :id user-id
-                                        :display-name name
-                                        :logger (oref room logger)
-                                        :avatar-url avatar-url)))
+                                           :id user-id
+                                           :display-name name
+                                           :logger (oref room logger)
+                                           :avatar-url avatar-url)))
     (map-put (oref room members) (intern user-id) new-member)))
 
 (cl-defmethod maelstrom-room-get-user-by-id ((room maelstrom-room) sender-id)
@@ -202,10 +202,10 @@
 
 (cl-defmethod maelstrom-room-send-typing-notification ((room maelstrom-room) typing &key timeout-ms)
   (maelstrom-api-send-typing (maelstrom-room-api room)
-                          (oref room id)
-                          (oref (oref room client) user-id)
-                          typing
-                          :timeout-ms timeout-ms))
+                             (oref room id)
+                             (oref (oref room client) user-id)
+                             typing
+                             :timeout-ms timeout-ms))
 
 ;; TODO Three magic numbers here; all should be configurable
 
@@ -253,15 +253,6 @@
 (cl-defmethod maelstrom-room-handle-message-event ((room maelstrom-room) message &key manual)
   (map-let (sender ('origin\_server\_ts ts) content) message
     (maelstrom-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
-    ;; Don't display notifications if:
-    ;; - We're manually loading events
-    ;; - Notifications are suppressed for this room (which will happen if the
-    ;;   room is the current buffer)
-    ;; - The sender is our current user name
-    (unless (or manual
-                (oref room suppress-notifications)
-                (maelstrom-room--sender-is-me-p room sender))
-      (maelstrom-room-notify room sender (map-elt content 'body)))
     (pcase (map-elt content 'msgtype)
       ('"m.text" (maelstrom-room-handle-text-message room sender ts content))
       ('"m.emote" (maelstrom-room-handle-emote-message room sender ts content))
@@ -275,47 +266,47 @@
 (cl-defmethod maelstrom-room-handle-text-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Text Message")
   (maelstrom-log-debug room "Text Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-emote-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Emote Message")
   (maelstrom-log-debug room "Emote Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-notice-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Notice Message")
   (maelstrom-log-debug room "Notice Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-image-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Image Message")
   (maelstrom-log-debug room "Image Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-file-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got File Message")
   (maelstrom-log-debug room "File Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-location-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Location Message")
   (maelstrom-log-debug room "Location Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-video-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Video Message")
   (maelstrom-log-debug room "Video Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-audio-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Audio Message")
   (maelstrom-log-debug room "Audio Message in Room %s - Sender: %s, Timestamp: %s, Content: %s"
-                    (maelstrom-room-name room) sender timestamp-ms content))
+                       (maelstrom-room-name room) sender timestamp-ms content))
 
 (cl-defmethod maelstrom-room-handle-typing-event ((room maelstrom-room) event)
   (maelstrom-log-info room "Handling Typing Event")
   (maelstrom-log-debug room "Typing Event in Room %s - Event: %s"
-                    (maelstrom-room-name room) event))
+                       (maelstrom-room-name room) event))
 
 (cl-defmethod maelstrom-room-notify ((room maelstrom-room) sender text)
   (let ((msg (format "%s - %s" (maelstrom-room-get-sender room sender) text)))
