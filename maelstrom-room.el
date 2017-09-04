@@ -91,12 +91,19 @@
                            :documentation "Internal slot to suppress notifications.")))
 
 (cl-defmethod maelstrom-room-api ((room maelstrom-room))
+  "Return the API object for ROOM."
   (oref (oref room client) api))
 
 (cl-defmethod maelstrom-room-send-message ((room maelstrom-room) message &key (msg-type "m.text"))
+  "Send MESSAGE to ROOM.
+
+Key MSG-TYPE is the type of message, defaulting to \"m.text\"."
   (maelstrom-api-send-message (maelstrom-room-api room) (oref room id) message :msg-type msg-type))
 
 (cl-defmethod maelstrom-room-handle-events ((room maelstrom-room) data &key manual)
+  "Handle room events in DATA for ROOM.
+
+Key MANUAL specifies whether the events were loaded manually."
   (maelstrom-room-pre-handle-events room manual)
   (seq-do
    (lambda (event)
@@ -112,6 +119,7 @@
   (maelstrom-room-post-handle-events room manual))
 
 (cl-defmethod maelstrom-room-handle-ephemeral-events ((room maelstrom-room) data)
+  "Handle ephemeral events in DATA for ROOM."
   (seq-do
    (lambda (event)
      (map-let (type) event
@@ -120,11 +128,17 @@
          ('"m.typing" (maelstrom-room-handle-typing-event room event)))))
    data))
 
-(cl-defmethod maelstrom-room-pre-handle-events ((room maelstrom-room) _manual)
-  (ignore room))
+(cl-defmethod maelstrom-room-pre-handle-events ((_room maelstrom-room) _manual)
+  "Run before handling room events.
 
-(cl-defmethod maelstrom-room-post-handle-events ((room maelstrom-room) _manual)
-  (ignore room))
+Default implementation does nothing."
+  )
+
+(cl-defmethod maelstrom-room-post-handle-events ((_room maelstrom-room) _manual)
+  "Run after handling room events.
+
+Default implementation does nothing."
+  )
 
 (cl-defmethod maelstrom-room-update-last-batch ((room maelstrom-room) last-batch)
   (oset room :last-batch last-batch))
@@ -199,6 +213,8 @@
 
 ;; Typing Notifications
 
+;; TODO Three magic numbers here; all should be configurable
+
 (defvar maelstrom-room-continue-typing-timer nil)
 (defvar maelstrom-room-stop-typing-timer nil)
 
@@ -208,8 +224,6 @@
                              (oref (oref room client) user-id)
                              typing
                              :timeout-ms timeout-ms))
-
-;; TODO Three magic numbers here; all should be configurable
 
 (cl-defmethod maelstrom-room-stop-typing ((room maelstrom-room))
   (maelstrom-log-debug room "Sending stop typing command")
@@ -309,6 +323,8 @@
   (maelstrom-log-info room "Handling Typing Event")
   (maelstrom-log-debug room "Typing Event in Room %s - Event: %s"
                        (maelstrom-room-name room) event))
+
+;; Notifications
 
 (cl-defmethod maelstrom-room-notify ((room maelstrom-room) sender text)
   (let ((msg (format "%s - %s" (maelstrom-room-get-sender room sender) text)))
