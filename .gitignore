@@ -1,0 +1,6 @@
+*.elc
+mk/local.mk
+maelstrom-autoloads.el
+maelstrom.info
+maelstrom.texi
+maelstrom.html
