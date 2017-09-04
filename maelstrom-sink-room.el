@@ -27,10 +27,21 @@
 
 (defclass maelstrom-sink-room (maelstrom-room)
   ((callbacks :initarg :callbacks
-              :type list)))
+              :type list))
+  "Maelstrom room that only receives events and calls callbacks for them.
+
+Each callback should have the following signature:
+
+  (ROOM SENDER TIMESTAMP-MS CONTENT)
+
+ROOM is the room that received the event
+SENDER is the user ID of the sender of the event
+TIMESTAMP-MS is the timestamp, in milliseconds, of the event
+CONTENT is content of the event")
 
 (cl-defmethod maelstrom-sink-room-handle-basic-message ((room maelstrom-sink-room) sender timestamp-ms content)
-  (run-hook-with-args (oref room callbacks) room sender timestamp-ms content))
+  (dolist (callback (oref room callbacks))
+    (funcall callback room sender timestamp-ms content)))
 
 (cl-defmethod maelstrom-sink-room-add-callback ((room maelstrom-sink-room) callback)
   (add-hook (oref room callbacks) callback 'append))
