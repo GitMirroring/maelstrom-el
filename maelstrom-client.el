@@ -152,7 +152,6 @@ the room settings overriding the default settings.")
                           :client client
                           :id room-id
                           :name name
-                          :members members
                           :aliases aliases
                           :notifier (oref client notifier)
                           :logger (oref client logger)
