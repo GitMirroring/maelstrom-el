@@ -116,7 +116,7 @@ will override these."
 (defcustom maelstrom-default-log-settings (list
                                            :log-format (oref-default 'maelstrom-logger log-format)
                                            :logged-levels maelstrom-default-logged-levels
-                                           :time-formst (oref-default 'maelstrom-logger time-format))
+                                           :time-format (oref-default 'maelstrom-logger time-format))
   "Default logger settings for new clients.
 
 This should be a plist of settings passed directly into a
@@ -356,7 +356,8 @@ See the documentation of `maelstrom-register-client' for details of each option.
 (defun maelstrom-activate-room (room &optional other-window)
   "If prefix arg is given, use other window.
 
-If double prefix arg is given select the client.  Otherwise, use the default."
+If double prefix arg is given, select the client.  Otherwise, use
+the default."
   (interactive
    (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
      (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
