@@ -5,7 +5,7 @@
 ;; Author: Ian Dunn <dunni@gnu.org>
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
-;; Package-Requires: ((emacs "25.1") (request "0.1"))
+;; Package-Requires: ((emacs "25.1") (json "2.4") (eieio "1.4"))
 ;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
@@ -34,6 +34,7 @@
 (require 'maelstrom-buffer-room)
 (require 'maelstrom-user)
 (require 'maelstrom-sync)
+(require 'maelstrom-util)
 
 (defvar maelstrom-registered-clients (make-hash-table :test #'equal))
 (defvar maelstrom-default-client nil)
@@ -43,67 +44,223 @@
   :prefix 'maelstrom
   :group 'applications)
 
-(cl-defun maelstrom-register-client (&key name default base-url username
-                                          room-settings
-                                          (sync-interval 100)
-                                          (sync-timeout-ms 30000)
-                                          (max-sync-retries 3)
-                                          notifier-type
-                                          notifier-settings
-                                          notifier-extra-settings
-                                          transport-type
-                                          transport-settings
-                                          (logged-levels maelstrom-default-logged-levels)
-                                          (log-format (oref-default 'maelstrom-logger log-format))
-                                          (log-time-format (oref-default 'maelstrom-logger time-format)))
-  (unless (and notifier-type
-               (require notifier-type nil t))
-    (error "Must specify a valid notifier type"))
-  (unless (and transport-type
-               (require transport-type nil t))
-    (error "Must specify a valid transport type"))
-  (let* ((new-logger (maelstrom-logger
-                      :logged-levels logged-levels
-                      :log-buffer-name (format "%s - %s"
-                                               maelstrom-log-buffer-prefix
-                                               name)
-                      :log-format log-format
-                      :time-format log-time-format))
-         (new-transport (apply transport-type
-                               :logger new-logger
-                               transport-settings))
-         (new-notifier (apply notifier-type
-                              :logger new-logger
-                              :extra-settings notifier-extra-settings notifier-settings))
-         (new-api (maelstrom-api :base-url base-url
-                                 :logger new-logger
-                                 :sync-timeout sync-timeout-ms
-                                 :tport new-transport))
-         (new-sync (maelstrom-sync :api new-api
-                                   :logger new-logger
-                                   :sync-interval sync-interval
-                                   :max-sync-retries max-sync-retries))
-         (watchdog (timer-create))
-         (new-client (maelstrom-client :name name
-                                       :api new-api
-                                       :logger new-logger
-                                       :username username
-                                       :room-settings room-settings
-                                       :notifier new-notifier)))
+(defcustom maelstrom-default-transport-settings '(:type maelstrom-url-transport)
+  "Default transport settings.
 
+This should be a plist of settings passed directly into a
+constructor for a maelstrom-transport.  The only required key is
+TYPE, which is the type of transport to create.
+
+These are the default settings used when a client is created
+through `maelstrom-register-client' and no other settings are
+specified.  If settings are specified in
+`maelstrom-register-client', then the user-specified settings
+will override these."
+  :type 'plist
+  :group 'maelstrom)
+
+(defcustom maelstrom-default-notifier-settings '(:type maelstrom-notify-notifier)
+  "Default notifier settings.
+
+This should be a plist of settings passed directly into a
+constructor for a maelstrom-notifier.  The only required key is
+TYPE, which is the type of notifier to create.
+
+These are the default settings used when a client is created
+through `maelstrom-register-client' and no other settings are
+specified.  If settings are specified in
+`maelstrom-register-client', then the user-specified settings
+will override these."
+  :type 'plist
+  :group 'maelstrom)
+
+(defcustom maelstrom-default-room-settings '(default .
+                                              (:type maelstrom-room))
+  "Default room settings, with one entry per room.
+
+This should be an alist of the form (ROOM-NAME . ROOM-SETTINGS):
+
+ - ROOM-NAME is a symbol or string representing the room
+   name (either the internal Matrix ID or user-readable name), or
+   the symbol 'default, which indicates that ROOM-SETTINGS are
+   the defaults for rooms not given in the list.
+
+ - ROOM-SETTINGS is a plist, with the keys passed to a
+   constructor for a maelstrom-room.  The only required key is
+   TYPE, which is the symbol name of the maelstrom-room type to
+   create.
+
+Rooms are checked for inclusion in the list in the following order:
+
+ 1. Check for the room ID, such as matrix_12345:matrix.org
+ 2. Check for the room name, such as \"Emacs Development\"
+ 3. Fall back on the settings in the 'default entry
+
+Even if specific settings are found, the 'default entry settings
+will be merged with the specific settings, with specific settings
+taking precedence in case of duplicate keys.
+
+These are the default settings used when a client is created
+through `maelstrom-register-client' and no other settings are
+specified.  If settings are specified in
+`maelstrom-register-client', then the user-specified settings
+will override these."
+  :group 'maelstrom
+  :type '(alist
+          :key-type
+          (choice (const :tag "Default" default)
+                  (symbol :tag "Room Id/Name as Symbol")
+                  (string :tag "Room Id/Name as String"))
+          :value-type plist))
+
+(defcustom maelstrom-default-log-settings (list
+                                           :log-format (oref-default 'maelstrom-logger log-format)
+                                           :logged-levels maelstrom-default-logged-levels
+                                           :time-formst (oref-default 'maelstrom-logger time-format))
+  "Default logger settings for new clients.
+
+This should be a plist of settings passed directly into a
+constructor for `maelstrom-logger'.
+
+These are the default settings used when a client is created
+through `maelstrom-register-client' and no other settings are
+specified.  If settings are specified in
+`maelstrom-register-client', then the user-specified settings
+will override these."
+  :group 'maelstrom
+  :type 'plist)
+
+(defcustom maelstrom-default-sync-settings (list
+                                            :interval-ms 100
+                                            :timeout-ms 30000
+                                            :max-retries 3)
+  "Default sync settings for new clients.
+
+This should be a plist, with the following keys recognized:
+
+:interval-ms  Interval between sync requests, in milliseconds.
+
+:timeout-ms   Maximum time to wait for a sync response before canceling the
+              sync and attempting another one.
+
+:max-retries  Maximum amount of times maelstrom will attempt to resync upon
+              timeout before declaring the connection lost.
+
+These are the default settings used when a client is created
+through `maelstrom-register-client' and no other settings are
+specified.  If settings are specified in
+`maelstrom-register-client', then the user-specified settings
+will override these."
+  :group 'maelstrom
+  :type 'plist)
+
+(cl-defun maelstrom-create-logger (client-name &key logged-levels log-format time-format)
+  (maelstrom-logger :logged-levels logged-levels
+                    :log-format log-format
+                    :time-format time-format
+                    :log-buffer-name (format "%s - %s"
+                                             maelstrom-log-buffer-prefix
+                                             client-name)))
+
+(cl-defun maelstrom-create-transport (logger settings)
+  "Create a new maelstrom-transport from LOGGER and SETTINGS.
+
+Settings should be of the form specified in
+`maelstrom-default-transport-settings'.
+
+LOGGER is a maelstrom-logger."
+  (let ((type (plist-get settings :type))
+        (final-settings (maelstrom-plist-delete settings :type)))
+    (and (require type nil t)
+         (apply type
+                :logger logger
+                final-settings))))
+
+;; maelstrom-create-transport and maelstrom-create-notifier are different
+;; functions because they may not always use the same code.
+(cl-defun maelstrom-create-notifier (logger settings)
+  "Create a new maelstrom-notifier from LOGGER and SETTINGS.
+
+Settings should be of the form specified in
+`maelstrom-default-notifier-settings'.
+
+LOGGER is a maelstrom-logger."
+  (let ((type (plist-get settings :type))
+        (final-settings (maelstrom-plist-delete settings :type)))
+    (and (require type nil t)
+         (apply type
+                :logger logger
+                final-settings))))
+
+(cl-defun maelstrom-create-sync (client logger api &key interval-ms max-retries timeout-ms)
+  (let* ((new-sync (maelstrom-sync :api api
+                                   :logger logger
+                                   :interval-ms interval-ms
+                                   :max-retries max-retries))
+         (watchdog (timer-create)))
     ;; Finish settings up the sync handler
     (oset new-sync :callback
-          (apply-partially 'maelstrom-client-sync-callback new-client))
+          (apply-partially 'maelstrom-client-sync-callback client))
     (oset new-sync :watchdog-timeout-callback
-          (apply-partially 'maelstrom-client-logout new-client))
+          (apply-partially 'maelstrom-client-logout client))
 
     ;; The server won't respond for exactly the sync timeout, so give a little
     ;; extra so the watchdog doesn't kill it too soon
-    (maelstrom-sync-set-watchdog new-sync watchdog (+ (/ sync-timeout-ms 1000.0)
-                                                          10))
+    (maelstrom-sync-set-watchdog new-sync watchdog (+ (/ timeout-ms 1000.0)
+                                                      10))
+    new-sync))
 
-    (oset new-client :sync new-sync)
+(cl-defun maelstrom-create-client (&key name homeserver-url username
+                                        (room-settings maelstrom-default-room-settings)
+                                        (log-settings maelstrom-default-log-settings)
+                                        (sync-settings maelstrom-default-sync-settings)
+                                        (notifier-settings maelstrom-default-notifier-settings)
+                                        (transport-settings maelstrom-default-transport-settings))
+  (when-let ((new-logger (apply 'maelstrom-create-logger
+                                name
+                                (maelstrom-combine-plists
+                                 maelstrom-default-log-settings
+                                 log-settings)))
+             (new-transport (maelstrom-create-transport new-logger
+                                                        (maelstrom-combine-plists
+                                                         maelstrom-default-transport-settings
+                                                         transport-settings)))
+             (new-api (maelstrom-api :base-url homeserver-url
+                                     :logger new-logger
+                                     :tport new-transport))
+             (new-notifier (maelstrom-create-notifier new-logger
+                                                      (maelstrom-combine-plists
+                                                       maelstrom-default-notifier-settings
+                                                       notifier-settings)))
+             (new-client (maelstrom-client :name name
+                                           :api new-api
+                                           :logger new-logger
+                                           :username username
+                                           :room-settings room-settings
+                                           :notifier new-notifier)))
+    (oset new-client :sync (apply 'maelstrom-create-sync
+                                  new-client
+                                  new-logger
+                                  new-api
+                                  (maelstrom-combine-plists
+                                   maelstrom-default-sync-settings
+                                   sync-settings)))
+    new-client))
 
+(cl-defun maelstrom-register-client (&key name default homeserver-url username
+                                          (room-settings maelstrom-default-room-settings)
+                                          (log-settings maelstrom-default-log-settings)
+                                          (sync-settings maelstrom-default-sync-settings)
+                                          (notifier-settings maelstrom-default-notifier-settings)
+                                          (transport-settings maelstrom-default-transport-settings))
+  (when-let ((new-client (maelstrom-create-client :name name
+                                                  :homeserver-url homeserver-url
+                                                  :username username
+                                                  :room-settings room-settings
+                                                  :log-settings log-settings
+                                                  :sync-settings sync-settings
+                                                  :notifier-settings notifier-settings
+                                                  :transport-settings transport-settings)))
     (map-put maelstrom-registered-clients name new-client)
     (when default
       (setq maelstrom-default-client new-client))))

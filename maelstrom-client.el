@@ -55,7 +55,7 @@
    (room-settings :initarg :room-settings
                   :type list
                   :documentation
-"Settings for new rooms.
+                  "Settings for new rooms.
 
 This should be an association list of the form (ROOM-ID-OR-NAME . PLIST).
 
@@ -149,13 +149,13 @@ the room settings overriding the default settings.")
          (final-settings (maelstrom-plist-delete room-settings :type))
          (new-room (and (require room-type nil t)
                         (apply room-type
-                          :client client
-                          :id room-id
-                          :name name
-                          :aliases aliases
-                          :notifier (oref client notifier)
-                          :logger (oref client logger)
-                          final-settings))))
+                               :client client
+                               :id room-id
+                               :name name
+                               :aliases aliases
+                               :notifier (oref client notifier)
+                               :logger (oref client logger)
+                               final-settings))))
     (maelstrom-log-debug client "Members: %s" members)
     ;; Add the members to the new room
     (seq-do (lambda (member) (maelstrom-room-make-member new-room member)) members)

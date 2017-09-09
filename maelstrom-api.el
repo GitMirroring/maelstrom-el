@@ -48,11 +48,7 @@
    (txn-id :initarg :txn-id
            :initform 1
            :type integer
-           :documentation "Running transaction ID.")
-   (sync-timeout :initarg :sync-timeout
-                 :documentation "Sync timeout, in ms."
-                 :type integer
-                 :initform 30000)))
+           :documentation "Running transaction ID.")))
 
 (cl-defmethod maelstrom-api-reset-state ((api maelstrom-api))
   "Reset the internal state of API."

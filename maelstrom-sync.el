@@ -30,20 +30,25 @@
         :type maelstrom-api)
    (sync-token :initarg :sync-token
                :initform nil)
-   (sync-interval :initarg :sync-interval
-                  :type integer
-                  :initform 100
-                  :documentation "Sync interval, in ms.")
+   (interval-ms :initarg :interval-ms
+                :type integer
+                :initform 100
+                :documentation "Interval between sync requests, in milliseconds.")
    (sync-watchdog :initarg :sync-watchdog
                   :type timer)
-   (max-sync-retries :initarg :max-sync-retries
-                     :type integer
-                     :initform 3
-                     :documentation "Maximum amount of retries before declaring connection lost.")
+   (max-retries :initarg :max-retries
+                :type integer
+                :initform 3
+                :documentation "Maximum amount of retries before declaring connection lost.")
    (sync-retries :initarg :sync-retries
                  :type integer
                  :initform 0
                  :documentation "Current amount of sync retries.")
+   (timeout-ms :initarg :timeout-ms
+               :type integer
+               :initform 30000
+               :documentation "Maximum time to wait for a sync response before
+canceling the sync and attempting another one.")
    (callback :initarg :callback
              :type function
              :initform #'identity
@@ -69,9 +74,9 @@ Should be a function of no arguments.")))
   "Drives sync requests.
 
 Repeatedly sends /sync queries."
-  (with-slots (api sync-token) sync
+  (with-slots (api sync-token timeout-ms) sync
     (maelstrom-log-debug sync "Calling sync driver")
-    (maelstrom-api-sync api (oref api sync-timeout)
+    (maelstrom-api-sync api timeout-ms
                         (apply-partially #'maelstrom-sync-handler sync)
                         :since sync-token)
     (maelstrom-sync-restart-watchdog sync)))
@@ -90,7 +95,7 @@ Repeatedly sends /sync queries."
 
 (cl-defmethod maelstrom-sync-handler ((sync maelstrom-sync) data)
   "DATA contains the response from the server."
-  (with-slots (callback sync-interval sync-retries) sync
+  (with-slots (callback interval-ms sync-retries) sync
     (maelstrom-log-info sync "Calling Sync Handler")
 
     ;; NIL data means there was an error.
@@ -108,15 +113,15 @@ Repeatedly sends /sync queries."
       (funcall callback data)
 
       ;; Call sync-handler again
-      (run-at-time (/ sync-interval 1000.0) nil 'maelstrom-sync-driver sync))))
+      (run-at-time (/ interval-ms 1000.0) nil 'maelstrom-sync-driver sync))))
 
 (cl-defmethod maelstrom-sync--watchdog-driver ((sync maelstrom-sync))
   "Called when CLIENT has waited too long for a sync response."
-  (with-slots (api sync-retries max-sync-retries watchdog-timeout-callback) sync
+  (with-slots (api sync-retries max-retries watchdog-timeout-callback) sync
     (maelstrom-api-cancel-request api)
     (cl-incf sync-retries)
     ;; If we haven't exceeded the max retries yet, try again
-    (if (< sync-retries max-sync-retries)
+    (if (< sync-retries max-retries)
         (maelstrom-sync-driver sync)
       (message "Maelstrom: Max sync retries exceeded; logging out")
       ;; We don't have a connection, so don't bother sending the logout command
