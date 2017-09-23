@@ -165,7 +165,7 @@ will override these."
 (cl-defun maelstrom-create-transport (logger settings)
   "Create a new maelstrom-transport from LOGGER and SETTINGS.
 
-Settings should be of the form specified in
+SETTINGS should be of the form specified in
 `maelstrom-default-transport-settings'.
 
 LOGGER is a maelstrom-logger."
@@ -274,27 +274,19 @@ LOGGER is a maelstrom-logger."
 (defun maelstrom-register-clients (&optional clients)
   "If CLIENTS is nil, then use `maelstrom-default-registered-clients'."
   (setq clients (or clients maelstrom-default-registered-clients))
-  (pcase-dolist (`(,name ,default ,base-url ,username ,sync-interval
-                         ,room-type ,room-settings
-                         ,notifier-type ,notifier-settings ,notifier-extra-settings
-                         ,transport-type ,transport-settings
-                         ,logged-levels ,log-format ,log-time-format)
+  (pcase-dolist (`(,name ,default ,homeserver-url ,username
+                         ,sync-settings ,room-settings ,notifier-settings
+                         ,transport-settings ,log-settings)
                  clients)
     (maelstrom-register-client :name name
                                :default default
-                               :base-url base-url
+                               :homeserver-url base-url
                                :username username
-                               :sync-interval sync-interval
-                               :room-type room-type
                                :room-settings room-settings
-                               :notifier-type notifier-type
                                :notifier-settings notifier-settings
-                               :notifier-extra-settings notifier-extra-settings
-                               :transport-type transport-type
                                :transport-settings transport-settings
-                               :logged-levels logged-levels
-                               :log-format log-format
-                               :log-time-format log-time-format)))
+                               :log-settings log-settings
+                               :sync-settings sync-settings)))
 
 (defcustom maelstrom-default-registered-clients nil
   "List of clients to register on startup.
@@ -306,19 +298,13 @@ See the documentation of `maelstrom-register-client' for details of each option.
           (list
            (string :tag "Name")
            (boolean :tag "Default" nil)
-           (string :tag "Homeserver URL")
+           (string :tag "Homeserver URL" "https://matrix.org")
            (string :tag "Username")
-           (integer :tag "Sync Interval" 100)
-           (symbol :tag "Room Type")
-           (plist :tag "Room Settings")
-           (symbol :tag "Notifier Type")
-           (plist :tag "Notifier Settings")
-           (plist :tag "Notifier Extra Settings")
-           (symbol :tag "Transport Type")
-           (plist :tag "Transport Settings")
-           (repeat :tag "Logged Levels" symbol)
-           (string :tag "Log Format" ,(oref-default 'maelstrom-logger log-format))
-           (string :tag "Log Time Format" ,(oref-default 'maelstrom-logger time-format)))))
+           (plist :tag "Sync Settings" ,maelstrom-default-sync-settings)
+           (plist :tag "Room Settings" ,maelstrom-default-room-settings)
+           (plist :tag "Notifier Settings" ,maelstrom-default-notifier-settings)
+           (plist :tag "Transport Settings" ,maelstrom-default-transport-settings)
+           (plist :tag "Log Settings" ,maelstrom-default-log-settings))))
 
 ;;;###autoload
 (defun maelstrom-login-registered-clients ()
