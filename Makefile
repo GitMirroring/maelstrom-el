@@ -25,7 +25,7 @@ rooms = maelstrom-buffer-room.el maelstrom-lui-room.el maelstrom-sink-room.el
 
 SOURCE=maelstrom-logger.el maelstrom-transport.el maelstrom-api.el \
 	maelstrom-sync.el maelstrom-notifier.el maelstrom-client.el \
-	maelstrom-room.el maelstrom-user.el maelstrom.el \
+	maelstrom-room.el maelstrom-user.el maelstrom-util.el maelstrom.el \
 	$(transports) $(rooms) $(notifiers)
 
 include $(emakedir)/base.mk
