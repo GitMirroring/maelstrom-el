@@ -80,7 +80,7 @@
                                      (api-path "/_matrix/client/r0") callback)
   (unless (assoc "Content-Type" headers)
     (map-put headers "Content-Type" "application/json")
-    (setq content (json-encode content)))
+    (setq content (and content (json-encode content))))
   (maelstrom-log-debug api
                        "Parameters - type: %s, params: %s, content: %s, headers: %s"
                        (upcase method)
@@ -134,6 +134,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((cb (cl-function
              (lambda (api callback data)
                (when-let ((token (map-elt data 'access_token)))
+                 (maelstrom-log-debug api "Got access token: %s" token)
                  (oset api :access-token token)
                  (when callback (funcall callback api data)))))))
     (maelstrom-api-post api "/login"
@@ -147,6 +148,9 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                        :callback callback))
 
 (cl-defmethod maelstrom-api-logout ((api maelstrom-api) &key callback)
+  (maelstrom-log-debug api "Calling logout from API")
+  ;; Cancel all pending requests while the access token is still valid
+  (maelstrom-api-cancel-request api)
   (let ((cb (cl-function
              (lambda (api callback _data)
                (maelstrom-log-info api "Logged out")

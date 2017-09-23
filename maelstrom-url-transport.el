@@ -38,13 +38,15 @@
             :initform nil)))
 
 (defun maelstrom--url-retrieve-callback (_status tport callback)
-  (cl-delete (current-buffer) (oref tport buffers))
+  (oset tport buffers
+        (seq-remove (lambda (buf) (equal (current-buffer) buf))
+                    (oref tport buffers)))
   (let ((resp (maelstrom-url-transport-parse-response tport)))
     (funcall callback resp)))
 
 (cl-defmethod maelstrom-url-transport-parse-response ((tport maelstrom-url-transport))
   ;; Parses the response buffer and returns the json-decoded version of it
-  (let ((headers (eww-parse-headers)))
+  (when-let ((headers (eww-parse-headers)))
     (maelstrom-log-debug tport "Headers: %s" headers)
     ;; TODO Check headers for errors
     (json-read)))
@@ -62,6 +64,8 @@
          (url-request-method (upcase method))
          (param-string (mapconcat #'maelstrom--url-encode-param query-params "&"))
          (url (concat path "?" param-string))
+         (url-show-status nil) ;; Don't keep printing "Contacting host:" messages
+         ;; (url-registered-auth-schemes nil) ;; We're handling Authorization, so URL doesn't have to
          (sync (not callback)))
     (if (not sync)
         (when-let ((buf (url-retrieve url 'maelstrom--url-retrieve-callback
@@ -75,6 +79,8 @@
   (dolist (buf (oref tport buffers))
     (when-let ((proc (and (buffer-live-p buf)
                           (get-buffer-process buf))))
+      (maelstrom-log tport 'url-tport-debug
+                     "Deleting process %s" proc)
       (delete-process proc)))
   (oset tport buffers nil))
 
