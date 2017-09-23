@@ -360,6 +360,12 @@ the default."
      (list (maelstrom-client--choose-active-room clnt))))
   (maelstrom-room-deactivate room))
 
+(defun maelstrom-set-default-client (client)
+  "Set `maelstrom-default-client' to CLIENT."
+  (interactive
+   (list (maelstrom--choose-client nil)))
+  (setq maelstrom-default-client client))
+
 (provide 'maelstrom)
 
 ;;; maelstrom.el ends here
