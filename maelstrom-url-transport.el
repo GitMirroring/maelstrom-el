@@ -45,10 +45,9 @@
     (funcall callback resp)))
 
 (cl-defmethod maelstrom-url-transport-parse-response ((tport maelstrom-url-transport))
-  ;; Parses the response buffer and returns the json-decoded version of it
+  "Parse the response buffer and returns the JSON-decoded version of it."
   (when-let ((headers (eww-parse-headers)))
     (maelstrom-log-debug tport "Headers: %s" headers)
-    ;; TODO Check headers for errors
     (json-read)))
 
 (defun maelstrom--url-encode-param (param-cons)
