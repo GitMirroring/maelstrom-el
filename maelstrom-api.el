@@ -50,6 +50,9 @@
            :type integer
            :documentation "Running transaction ID.")))
 
+(cl-defmethod maelstrom-logged-set-logged-levels :after ((api maelstrom-api) levels)
+  (maelstrom-logged-set-logged-levels (oref api tport) levels))
+
 (cl-defmethod maelstrom-api-reset-state ((api maelstrom-api))
   "Reset the internal state of API."
   (oset api access-token "")

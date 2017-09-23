@@ -366,6 +366,12 @@ the default."
    (list (maelstrom--choose-client nil)))
   (setq maelstrom-default-client client))
 
+(defun maelstrom-set-logged-levels (client levels)
+  (interactive
+   (when-let ((clnt (maelstrom--choose-client (not current-prefix-arg))))
+     (list clnt (read-minibuffer "Logged Levels: " (prin1-to-string (oref (oref clnt logger) logged-levels))))))
+  (maelstrom-logged-set-logged-levels client levels))
+
 (provide 'maelstrom)
 
 ;;; maelstrom.el ends here

@@ -73,6 +73,13 @@ the room settings overriding the default settings.")
    (sync :initarg :sync
          :type maelstrom-sync)))
 
+(cl-defmethod maelstrom-logged-set-logged-levels :after ((client maelstrom-client) levels)
+  (maelstrom-logged-set-logged-levels (oref client api) levels)
+  (maelstrom-logged-set-logged-levels (oref client sync) levels)
+  (maelstrom-logged-set-logged-levels (oref client notifier) levels)
+  (dolist (room (oref client rooms))
+    (maelstrom-logged-set-logged-levels room levels)))
+
 (cl-defmethod maelstrom-client-get-password ((client maelstrom-client))
   (when-let ((auth-source-creation-prompts
               '((username . "Matrix identity: ")

@@ -90,6 +90,11 @@
                            :type boolean
                            :documentation "Internal slot to suppress notifications.")))
 
+(cl-defmethod maelstrom-logged-set-logged-levels :after ((room maelstrom-room) levels)
+  (maelstrom-logged-set-logged-levels (oref client notifier) levels)
+  (dolist (member (oref room members))
+    (maelstrom-logged-set-logged-levels member levels)))
+
 (cl-defmethod maelstrom-room-api ((room maelstrom-room))
   "Return the API object for ROOM."
   (oref (oref room client) api))

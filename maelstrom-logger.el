@@ -121,6 +121,9 @@ Log buffers will be named `maelstrom-log-buffer-prefix' - CLIENT-NAME."
 (cl-defmethod maelstrom-log-error ((obj maelstrom-logged) msg &rest msgargs)
   (apply 'maelstrom-log obj 'error msg msgargs))
 
+(cl-defmethod maelstrom-logged-set-logged-levels ((obj maelstrom-logged) levels)
+  (oset (oref obj logger) logged-levels levels))
+
 (provide 'maelstrom-logger)
 
 ;;; maelstrom-logger.el ends here
