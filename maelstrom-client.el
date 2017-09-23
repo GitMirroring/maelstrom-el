@@ -97,6 +97,7 @@ the room settings overriding the default settings.")
 ;; Second argument is API, which we don't need
 (cl-defmethod maelstrom-client-handle-login ((client maelstrom-client) _api data)
   (maelstrom-log-info client "Handling Client Login")
+  (message "[maelstrom] Client %s logged in" (oref client name))
   (oset client :user-id (map-elt data 'user\_id))
   ;; Start the sync driver
   (maelstrom-sync-driver (oref client sync)))
@@ -107,6 +108,7 @@ the room settings overriding the default settings.")
 
 (cl-defmethod maelstrom-client-handle-logout ((client maelstrom-client) &rest _args)
   (maelstrom-log-info client "Handling Client Logout")
+  (message "[maelstrom] Client %s logged out" (oref client name))
   (map-do
    (lambda (_ room)
      (maelstrom-room-destroy room))

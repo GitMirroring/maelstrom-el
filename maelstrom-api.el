@@ -131,7 +131,6 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((cb (cl-function
              (lambda (api callback data)
                (when-let ((token (map-elt data 'access_token)))
-                 (message "Got access token")
                  (oset api :access-token token)
                  (when callback (funcall callback api data)))))))
     (maelstrom-api-post api "/login"
