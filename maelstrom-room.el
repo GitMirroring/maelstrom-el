@@ -119,7 +119,8 @@ Key MANUAL specifies whether the events were loaded manually."
          ('"m.room.message" (maelstrom-room-handle-message-event room event :manual manual))
          ('"m.room.name" (maelstrom-room-handle-name-event room event))
          ('"m.room.topic" (maelstrom-room-handle-topic-event room event))
-         ('"m.room.avatar" (maelstrom-room-handle-avatar-event room event)))))
+         ('"m.room.avatar" (maelstrom-room-handle-avatar-event room event))
+         ('"m.room.member" (maelstrom-room-handle-member-event room event)))))
    data)
   (maelstrom-room-post-handle-events room manual))
 
@@ -270,6 +271,10 @@ Default implementation does nothing."
 (cl-defmethod maelstrom-room-handle-avatar-event ((room maelstrom-room) event)
   (maelstrom-log-info room "[%s] Got Avatar Event" (maelstrom-room-name room))
   (maelstrom-log-debug room "Avatar Event in Room %s - %s" (maelstrom-room-name room) event))
+
+(cl-defmethod maelstrom-room-handle-member-event ((room maelstrom-room) event)
+  "Parse EVENT and add the new member to ROOM."
+  (maelstrom-room-make-member room event))
 
 (cl-defmethod maelstrom-room-handle-message-event ((room maelstrom-room) message &key _manual)
   (map-let (sender ('origin\_server\_ts ts) content) message
