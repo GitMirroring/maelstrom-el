@@ -91,7 +91,7 @@
                            :documentation "Internal slot to suppress notifications.")))
 
 (cl-defmethod maelstrom-logged-set-logged-levels :after ((room maelstrom-room) levels)
-  (maelstrom-logged-set-logged-levels (oref client notifier) levels)
+  (maelstrom-logged-set-logged-levels (oref room notifier) levels)
   (dolist (member (oref room members))
     (maelstrom-logged-set-logged-levels member levels)))
 
