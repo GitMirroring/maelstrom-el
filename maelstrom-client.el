@@ -95,11 +95,16 @@ the room settings overriding the default settings.")
         (funcall secret)
       secret)))
 
+(cl-defmethod maelstrom-client-logged-in-p ((client maelstrom-client))
+  "Return non-nil if CLIENT is logged in."
+  (not (string-empty-p (oref client :user-id))))
+
 (cl-defmethod maelstrom-client-login ((client maelstrom-client))
-  (let* ((username (oref client username))
-         (password (maelstrom-client-get-password client)))
-    (maelstrom-api-login-password (oref client api) username password
-                                  :callback (apply-partially 'maelstrom-client-handle-login client))))
+  (unless (maelstrom-client-logged-in-p client)
+    (let* ((username (oref client username))
+           (password (maelstrom-client-get-password client)))
+      (maelstrom-api-login-password (oref client api) username password
+                                    :callback (apply-partially 'maelstrom-client-handle-login client)))))
 
 ;; Second argument is API, which we don't need
 (cl-defmethod maelstrom-client-handle-login ((client maelstrom-client) _api data)
