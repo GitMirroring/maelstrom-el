@@ -19,9 +19,17 @@ export emakedir = $(CURDIR)/mk
 
 include $(emakedir)/psettings.mk
 
-transports = maelstrom-request-transport.el maelstrom-url-transport.el
-notifiers = maelstrom-alert-notifier.el maelstrom-notify-notifier.el
-rooms = maelstrom-buffer-room.el maelstrom-lui-room.el maelstrom-sink-room.el
+transports = maelstrom-url-transport.el
+notifiers = maelstrom-notify-notifier.el
+rooms = maelstrom-buffer-room.el maelstrom-sink-room.el
+
+have_extensions = $(wildcard "maelstrom-request-transport.el")
+
+ifneq ($(have_extensions), "")
+	transports += maelstrom-request-transport.el
+	notifiers +=  maelstrom-alert-notifier.el
+	rooms += maelstrom-lui-room.el
+endif
 
 SOURCE=maelstrom-logger.el maelstrom-transport.el maelstrom-api.el \
 	maelstrom-sync.el maelstrom-notifier.el maelstrom-client.el \
