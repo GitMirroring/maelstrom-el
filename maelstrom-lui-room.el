@@ -66,13 +66,13 @@
 (cl-defmethod maelstrom-room-handle-notice-message :after ((room maelstrom-lui-room) sender timestamp-ms content)
   (maelstrom-lui-room-handle-basic-message room sender timestamp-ms content))
 
-(cl-defmethod maelstrom-room-pre-handle-events ((room maelstrom-lui-room) manual)
-  (when manual
+(cl-defmethod maelstrom-room-pre-handle-events ((room maelstrom-lui-room) manual notify-only)
+  (when (and manual (not notify-only))
     (oset room :old-marker lui-output-marker)
     (set-marker lui-output-marker (point-min))))
 
-(cl-defmethod maelstrom-room-post-handle-events ((room maelstrom-lui-room) manual)
-  (when manual
+(cl-defmethod maelstrom-room-post-handle-events ((room maelstrom-lui-room) manual notify-only)
+  (when (and manual (not notify-only))
     (maelstrom-log-debug room "Setting output marker back to %s"
                          (oref room old-marker))
     (setq lui-output-marker (oref room old-marker))))

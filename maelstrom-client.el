@@ -177,7 +177,7 @@ the room settings overriding the default settings.")
   (maelstrom-log-info client "Finished making room for %s" room-id))
 
 (cl-defmethod maelstrom-client-room-join-handler ((client maelstrom-client) data)
-  "Handle a join.
+  "Handle state for a joined room in CLIENT.
 
 DATA is an alist with the car as the room name symbol."
   (let ((room-id (car data))
@@ -188,7 +188,13 @@ DATA is an alist with the car as the room name symbol."
 
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
-      (when (maelstrom-room-live-p room)
+      (if (not (maelstrom-room-live-p room))
+          ;; Only notify the user of the events, but don't actually update any
+          ;; room state.
+          (maelstrom-room-handle-events
+           room
+           (map-nested-elt room-state '(timeline events))
+           :notify-only t)
         (maelstrom-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
         ;; Also set last-batch
         (maelstrom-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))

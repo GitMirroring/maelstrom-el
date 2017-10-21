@@ -105,24 +105,25 @@
 Key MSG-TYPE is the type of message, defaulting to \"m.text\"."
   (maelstrom-api-send-message (maelstrom-room-api room) (oref room id) message :msg-type msg-type))
 
-(cl-defmethod maelstrom-room-handle-events ((room maelstrom-room) data &key manual)
+(cl-defmethod maelstrom-room-handle-events ((room maelstrom-room) data &key manual notify-only)
   "Handle room events in DATA for ROOM.
 
-Key MANUAL specifies whether the events were loaded manually."
-  (maelstrom-room-pre-handle-events room manual)
+Key MANUAL specifies whether the events were loaded manually.
+NOTIFY-ONLY indicates that the caller only wants notifications for the events."
+  (maelstrom-room-pre-handle-events room manual notify-only)
   (seq-do
    (lambda (event)
      (map-let (type content) event
        (maelstrom-log-info room "Type: %s" type)
        (maelstrom-log-debug room "Content: %s" content)
        (pcase type
-         ('"m.room.message" (maelstrom-room-handle-message-event room event :manual manual))
+         ('"m.room.message" (maelstrom-room-handle-message-event room event manual notify-only))
          ('"m.room.name" (maelstrom-room-handle-name-event room event))
          ('"m.room.topic" (maelstrom-room-handle-topic-event room event))
          ('"m.room.avatar" (maelstrom-room-handle-avatar-event room event))
          ('"m.room.member" (maelstrom-room-handle-member-event room event)))))
    data)
-  (maelstrom-room-post-handle-events room manual))
+  (maelstrom-room-post-handle-events room manual notify-only))
 
 (cl-defmethod maelstrom-room-handle-ephemeral-events ((room maelstrom-room) data)
   "Handle ephemeral events in DATA for ROOM."
@@ -134,13 +135,13 @@ Key MANUAL specifies whether the events were loaded manually."
          ('"m.typing" (maelstrom-room-handle-typing-event room event)))))
    data))
 
-(cl-defmethod maelstrom-room-pre-handle-events ((_room maelstrom-room) _manual)
+(cl-defmethod maelstrom-room-pre-handle-events ((_room maelstrom-room) _manual _notify-only)
   "Run before handling room events.
 
 Default implementation does nothing."
   )
 
-(cl-defmethod maelstrom-room-post-handle-events ((_room maelstrom-room) _manual)
+(cl-defmethod maelstrom-room-post-handle-events ((_room maelstrom-room) _manual _notify-only)
   "Run after handling room events.
 
 Default implementation does nothing."
@@ -276,18 +277,20 @@ Default implementation does nothing."
   "Parse EVENT and add the new member to ROOM."
   (maelstrom-room-make-member room event))
 
-(cl-defmethod maelstrom-room-handle-message-event ((room maelstrom-room) message &key _manual)
+(cl-defmethod maelstrom-room-handle-message-event ((room maelstrom-room) message manual notify-only)
   (map-let (sender ('origin\_server\_ts ts) content) message
     (maelstrom-log-info room "Handling Message Event - Type: %s" (map-elt content 'msgtype))
-    (pcase (map-elt content 'msgtype)
-      ('"m.text" (maelstrom-room-handle-text-message room sender ts content))
-      ('"m.emote" (maelstrom-room-handle-emote-message room sender ts content))
-      ('"m.notice" (maelstrom-room-handle-notice-message room sender ts content))
-      ('"m.image" (maelstrom-room-handle-image-message room sender ts content))
-      ('"m.file" (maelstrom-room-handle-file-message room sender ts content))
-      ('"m.location" (maelstrom-room-handle-location-message room sender ts content))
-      ('"m.video" (maelstrom-room-handle-video-message room sender ts content))
-      ('"m.audio" (maelstrom-room-handle-audio-message room sender ts content)))))
+    (maelstrom-room-notify-for-message-event room message manual)
+    (unless notify-only
+      (pcase (map-elt content 'msgtype)
+        ('"m.text" (maelstrom-room-handle-text-message room sender ts content))
+        ('"m.emote" (maelstrom-room-handle-emote-message room sender ts content))
+        ('"m.notice" (maelstrom-room-handle-notice-message room sender ts content))
+        ('"m.image" (maelstrom-room-handle-image-message room sender ts content))
+        ('"m.file" (maelstrom-room-handle-file-message room sender ts content))
+        ('"m.location" (maelstrom-room-handle-location-message room sender ts content))
+        ('"m.video" (maelstrom-room-handle-video-message room sender ts content))
+        ('"m.audio" (maelstrom-room-handle-audio-message room sender ts content))))))
 
 (cl-defmethod maelstrom-room-handle-text-message ((room maelstrom-room) sender timestamp-ms content)
   (maelstrom-log-info room "Got Text Message")
@@ -339,6 +342,18 @@ Default implementation does nothing."
 (cl-defmethod maelstrom-room-notify ((room maelstrom-room) sender text)
   (let ((msg (format "%s - %s" (maelstrom-room-get-sender room sender) text)))
     (maelstrom-notifier-notify (oref room notifier) msg room)))
+
+(cl-defmethod maelstrom-room-notify-for-message-event ((room maelstrom-room) message &key manual)
+  (map-let (sender content) message
+    ;; Don't display notifications if:
+    ;; - We're manually loading events
+    ;; - Notifications are suppressed for this room (which will happen if the
+    ;;   room is the current buffer)
+    ;; - The sender is our current user name
+    (unless (or manual
+                (oref room suppress-notifications)
+                (maelstrom-room--sender-is-me-p room sender))
+      (maelstrom-room-notify room sender (map-elt content 'body)))))
 
 (provide 'maelstrom-room)
 
