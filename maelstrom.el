@@ -306,17 +306,6 @@ See the documentation of `maelstrom-register-client' for details of each option.
            (plist :tag "Transport Settings" ,maelstrom-default-transport-settings)
            (plist :tag "Log Settings" ,maelstrom-default-log-settings))))
 
-;;;###autoload
-(defun maelstrom-login-registered-clients ()
-  (interactive)
-  (dolist (client (map-values maelstrom-registered-clients))
-    (maelstrom-client-login client)))
-
-(defun maelstrom-logout-registered-clients ()
-  (interactive)
-  (dolist (client (map-values maelstrom-registered-clients))
-    (maelstrom-client-logout client)))
-
 (defun maelstrom--completing-read-map (prompt map)
   (map-elt map (completing-read prompt map) nil 'equal))
 
@@ -338,6 +327,24 @@ See the documentation of `maelstrom-register-client' for details of each option.
 (defun maelstrom-client--choose-active-room (client)
   (let ((room-map (maelstrom-client--room-map client)))
     (maelstrom--completing-read-map "Room: " (map-filter (lambda (_ room) (maelstrom-room-live-p room)) room-map))))
+
+;;;###autoload
+(defun maelstrom-login-registered-clients ()
+  (interactive)
+  (dolist (client (map-values maelstrom-registered-clients))
+    (maelstrom-client-login client)))
+
+(defun maelstrom-logout-registered-clients ()
+  (interactive)
+  (dolist (client (map-values maelstrom-registered-clients))
+    (maelstrom-client-logout client)))
+
+;;;###autoload
+(defun maelstrom-login-registered-client (client)
+  "Log in with CLIENT."
+  (interactive
+   (list (maelstrom--choose-client nil)))
+  (maelstrom-client-login client))
 
 (defun maelstrom-activate-room (room &optional other-window)
   "If prefix arg is given, use other window.
