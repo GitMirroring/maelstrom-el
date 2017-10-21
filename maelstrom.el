@@ -346,20 +346,31 @@ See the documentation of `maelstrom-register-client' for details of each option.
    (list (maelstrom--choose-client nil)))
   (maelstrom-client-login client))
 
-(defun maelstrom-activate-room (room &optional other-window)
-  "If prefix arg is given, use other window.
-
-If double prefix arg is given, select the client.  Otherwise, use
+(defun maelstrom-activate-room (room)
+  "If double prefix arg is given, select the client.  Otherwise, use
 the default."
+  (interactive
+   (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
+     (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
+  (maelstrom-room-activate room))
+
+(defun maelstrom-activate-buffer-room (room &optional other-window)
+  "Activate maelstrom-buffer-room ROOM.
+
+If prefix arg is given, use other window."
   (interactive
    (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
      (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
   (maelstrom-room-activate room)
   (maelstrom-room-switch-to-buffer room other-window))
 
-(defun maelstrom-activate-room-by-name (room &optional other-window)
+(defun maelstrom-activate-room-by-name (room)
   (let ((rooms (maelstrom-client--room-map maelstrom-default-client)))
-    (maelstrom-activate-room (map-elt rooms room nil 'equal) other-window)))
+    (maelstrom-activate-room (map-elt rooms room nil 'equal))))
+
+(defun maelstrom-activate-buffer-room-by-name (room &optional other-window)
+  (let ((rooms (maelstrom-client--room-map maelstrom-default-client)))
+    (maelstrom-activate-buffer-room (map-elt rooms room nil 'equal) other-window)))
 
 (defun maelstrom-deactivate-room (room)
   (interactive
