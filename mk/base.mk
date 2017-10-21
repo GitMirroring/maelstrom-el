@@ -25,7 +25,7 @@
 # - SUBS
 #   Immediate subdirectories of the current file to recurse into.
 
-# Don't load project settings in here; EMACS is exported from the top-level
+# Don't load project settings in here; EMACS_CMD is exported from the top-level
 # Makefile, and that's the only thing we need.
 
 TARGET=$(patsubst %.el,%.elc,$(SOURCE))
@@ -37,7 +37,7 @@ all: compile
 compile: $(TARGET) $(SUBS)
 
 %.elc: %.el
-	@$(EMACS) \
+	@$(EMACS_CMD) \
 	-f batch-byte-compile $<
 
 clean:
@@ -50,5 +50,5 @@ $(SUBS):
 # Documentation isn't installed, since there's no way to know how the project
 # will generate its documentation
 install: compile
-	install -D $(TARGET) -t $(call rel_install_path)
+	$(INSTALL) -D $(TARGET) -t $(call rel_install_path)
 	$(foreach dir, $(SUBS), $(MAKE) -C $(dir) install)

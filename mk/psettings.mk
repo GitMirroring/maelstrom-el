@@ -24,7 +24,7 @@ include $(emakedir)/util.mk
 
 # Basic settings for make.
 
-emacs = $(shell which emacs)
+EMACS = $(shell which emacs)
 
 prefix = /usr/local
 
@@ -53,8 +53,8 @@ export installdir = $(lispdir)/$(PROJECT)
 include $(emakedir)/local.mk
 
 # Command to invoke Emacs
-EMACS = $(emacs) --batch \
+EMACS_CMD = $(EMACS) --batch \
 	$(call make_load_paths,$(REQPATHS) $(call expand_current,$(SRCDIRS)))
 
 # Export EMACS so the subdirectories have the Emacs command
-export EMACS
+export EMACS_CMD
