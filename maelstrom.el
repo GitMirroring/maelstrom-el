@@ -280,7 +280,7 @@ LOGGER is a maelstrom-logger."
                  clients)
     (maelstrom-register-client :name name
                                :default default
-                               :homeserver-url base-url
+                               :homeserver-url homeserver-url
                                :username username
                                :room-settings room-settings
                                :notifier-settings notifier-settings
