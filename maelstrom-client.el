@@ -97,7 +97,7 @@ the room settings overriding the default settings.")
 
 (cl-defmethod maelstrom-client-logged-in-p ((client maelstrom-client))
   "Return non-nil if CLIENT is logged in."
-  (not (string-empty-p (oref client :user-id))))
+  (not (string-empty-p (oref client user-id))))
 
 (cl-defmethod maelstrom-client-login ((client maelstrom-client))
   (unless (maelstrom-client-logged-in-p client)
