@@ -57,7 +57,7 @@
       (switch-to-buffer buf))))
 
 (cl-defmethod maelstrom-room-activate :around ((room maelstrom-buffer-room))
-  (unless (buffer-live-p (maelstrom-room-buffer-name room))
+  (unless (buffer-live-p (get-buffer (maelstrom-room-buffer-name room)))
     (with-current-buffer (maelstrom-room-make-buffer room)
       (oset room buffer (current-buffer))
       (maelstrom-room--prepare-room-buffer room)
