@@ -188,14 +188,9 @@ DATA is an alist with the car as the room name symbol."
 
     ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
-      (if (not (maelstrom-room-live-p room))
-          ;; Only notify the user of the events, but don't actually update any
-          ;; room state.
-          (maelstrom-room-handle-events
-           room
-           (map-nested-elt room-state '(timeline events))
-           :notify-only t)
-        (maelstrom-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
+      (maelstrom-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
+      (maelstrom-room-handle-unread-count room (map-nested-elt room-state '(unread\_notifications 'notification\_count)))
+      (when (maelstrom-room-live-p room)
         ;; Also set last-batch
         (maelstrom-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
         (maelstrom-room-handle-events room (map-nested-elt room-state '(timeline events)))

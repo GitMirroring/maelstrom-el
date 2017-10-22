@@ -343,7 +343,7 @@ Default implementation does nothing."
   (let ((msg (format "%s - %s" (maelstrom-room-get-sender room sender) text)))
     (maelstrom-notifier-notify (oref room notifier) msg room)))
 
-(cl-defmethod maelstrom-room-notify-for-message-event ((room maelstrom-room) message &key manual)
+(cl-defmethod maelstrom-room-notify-for-message-event ((room maelstrom-room) message manual)
   (map-let (sender content) message
     ;; Don't display notifications if:
     ;; - We're manually loading events
@@ -354,6 +354,12 @@ Default implementation does nothing."
                 (oref room suppress-notifications)
                 (maelstrom-room--sender-is-me-p room sender))
       (maelstrom-room-notify room sender (map-elt content 'body)))))
+
+(cl-defmethod maelstrom-room-handle-unread-count ((room maelstrom-room) unread-count)
+  ;; Nothing by default
+  (when (and unread-count (> unread-count 0))
+    (message "Have %s notifications for room %s" unread-count
+             (maelstrom-room-name room))))
 
 (provide 'maelstrom-room)
 
