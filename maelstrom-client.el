@@ -51,7 +51,8 @@
    (username :initarg :username
              :type string)
    (user-id :initarg :user-id
-            :type string)
+            :type string
+            :initform "")
    (room-settings :initarg :room-settings
                   :type list
                   :documentation
