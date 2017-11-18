@@ -199,7 +199,6 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 ;; NOTE In general, we shouldn't need to set timestamp manually
 ;;      Would help to have it documented, nonetheless
-;; TODO maelstrom-api-compute-txn-id
 (cl-defmethod maelstrom-api-send-message-event ((api maelstrom-api) room-id event-type content &key txn-id timestamp)
   (let* ((txn-id (or txn-id (cl-incf (oref api txn-id))))
          (path (format "/rooms/%s/send/%s/%s" room-id event-type txn-id))
@@ -375,6 +374,10 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (maelstrom-api-put api (format "/rooms/%s/typing/%s" room-id user-id)
                      :content `(("timeout" . ,timeout-ms)
                                 ("typing"  . ,typing))))
+
+(cl-defmethod maelstrom-api-send-read-markers ((api maelstrom-api) room-id events)
+  (maelstrom-api-post api (format "/rooms/%s/read_markers" (url-hexify-string (symbol-name room-id)))
+                      :content events))
 
 (provide 'maelstrom-api)
 ;;; maelstrom-api.el ends here

@@ -88,15 +88,24 @@ This function should be called while ROOM's buffer is current."
   )
 
 (cl-defmethod maelstrom-room-handle-ephemeral-events :around ((room maelstrom-buffer-room) _data)
-  (with-current-buffer (maelstrom-room-buffer room)
+  (with-current-buffer (or (maelstrom-room-buffer room)
+                           (current-buffer))
     (cl-call-next-method)))
 
 (cl-defmethod maelstrom-room-handle-events :around ((room maelstrom-buffer-room) _data &key _manual _notify-only)
   ;; Temporarily suppress notifications if the user is already in the buffer for this room
   (cl-letf (((oref room suppress-notifications) (or (oref room suppress-notifications)
                                                     (eq (current-buffer) (maelstrom-room-buffer room)))))
-    (with-current-buffer (maelstrom-room-buffer room)
+    ;; Don't change the buffer if it doesn't exist yet.
+    (with-current-buffer (or (maelstrom-room-buffer room)
+                             (current-buffer))
       (cl-call-next-method))))
+
+(define-advice select-window (:after (window &optional norecord) maelstrom-buffer)
+  "Mark all room events as read when interactively switching to a Maelstrom buffer room."
+  (when (and maelstrom-current-room
+             (cl-typep maelstrom-current-room 'maelstrom-buffer-room))
+    (maelstrom-room-mark-events-as-read maelstrom-current-room)))
 
 (provide 'maelstrom-buffer-room)
 

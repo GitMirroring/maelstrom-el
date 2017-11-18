@@ -36,7 +36,6 @@
 (declare-function maelstrom-room-make-member "maelstrom-room.el")
 (declare-function maelstrom-room-handle-events "maelstrom-room.el")
 (declare-function maelstrom-room-handle-ephemeral-events "maelstrom-room.el")
-(declare-function maelstrom-room-live-p "maelstrom-room.el")
 (declare-function maelstrom-room-name "maelstrom-room.el")
 (declare-function maelstrom-room-update-last-batch "maelstrom-room.el")
 
@@ -187,15 +186,11 @@ DATA is an alist with the car as the room name symbol."
     (unless (map-contains-key (oref client rooms) room-id)
       (maelstrom-client-add-room client room-id room-state))
 
-    ;; Check for "live" rooms, and pass them new events
     (when-let ((room (map-elt (oref client rooms) room-id)))
       (maelstrom-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
-      (maelstrom-room-handle-unread-count room (map-nested-elt room-state '(unread\_notifications 'notification\_count)))
-      (when (maelstrom-room-live-p room)
-        ;; Also set last-batch
-        (maelstrom-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
-        (maelstrom-room-handle-events room (map-nested-elt room-state '(timeline events)))
-        (maelstrom-room-handle-ephemeral-events room (map-nested-elt room-state '(ephemeral events)))))))
+      (maelstrom-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
+      (maelstrom-room-handle-events room (map-nested-elt room-state '(timeline events)))
+      (maelstrom-room-handle-ephemeral-events room (map-nested-elt room-state '(ephemeral events))))))
 
 (cl-defmethod maelstrom-client-room-leave-handler ((client maelstrom-client) data)
   (let ((room-id (car data)))

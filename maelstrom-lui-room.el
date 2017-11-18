@@ -53,12 +53,14 @@
     buf))
 
 (cl-defmethod maelstrom-lui-room-handle-basic-message ((room maelstrom-lui-room) sender timestamp-ms content)
-  (let ((lui-time-stamp-time (seconds-to-time (/ timestamp-ms 1000.0))))
-    (lui-insert-with-text-properties
-     (concat (maelstrom-room-fontify-sender room sender) "\n"
-             (map-elt content 'body)
-             "\n")
-     'not-tracked-p nil)))
+  ;; Only handle basic messages like this when we're in our room buffer.
+  (when (eq (current-buffer) (maelstrom-room-buffer room))
+    (let ((lui-time-stamp-time (seconds-to-time (/ timestamp-ms 1000.0))))
+      (lui-insert-with-text-properties
+       (concat (maelstrom-room-fontify-sender room sender) "\n"
+               (map-elt content 'body)
+               "\n")
+       'not-tracked-p nil))))
 
 (cl-defmethod maelstrom-room-handle-text-message :after ((room maelstrom-lui-room) sender timestamp-ms content)
   (maelstrom-lui-room-handle-basic-message room sender timestamp-ms content))
