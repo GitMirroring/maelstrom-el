@@ -89,14 +89,9 @@
                            :initform nil
                            :type boolean
                            :documentation "Internal slot to suppress notifications.")
-   (last-read-event-id :initarg :last-read-event-id
+   (last-read-event-ts :initarg :last-read-event-ts
                        :initform nil
-                       :documentation "ID of the last event read in this room.")
-   (last-read-event :initarg :last-read-event
-                    :initform nil
-                    :documentation "Actual event.
-
-This isn't set until the event with ID last-read-event-id has been encountered.")
+                       :documentation "Timestamp of the last read event in this room.")
    (last-event :initarg :last-event
                :initform nil
                :documentation "Last event processed by this room.")))
@@ -118,18 +113,30 @@ Key MSG-TYPE is the type of message, defaulting to \"m.text\"."
 
 ;;; Read Receipts
 
-(cl-defmethod maelstrom-room-update-last-read-id ((room maelstrom-room) event)
+(cl-defmethod maelstrom-room-update-last-read-ts ((room maelstrom-room) event)
   "Update the last read event ID from EVENT."
   ;; Content will be of the form (EVENT-ID (m.read (ID1 (ts . TIMESTAMP1) ..)))
   ;; Only update it if our user ID is in the list
   (maelstrom-log-debug room "[room %s] Updating read receipt from %s"
                        (maelstrom-room-name room)
                        event)
-  (when-let ((content (map-elt event 'content))
-             (event-id (car content))
-             (m-read (cadr content))
-             (ours (map-elt (cdr m-read) (maelstrom-room-user-id room))))
-    (oset room last-read-event-id event-id)))
+  (when-let ((content (map-elt event 'content)))
+    (map-do
+     (lambda (event-id event-data)
+       (maelstrom-log-debug room "[room %s] Looking at event %s"
+                            (maelstrom-room-name room)
+                            event-id)
+       (let ((read-ids (mapcar 'symbol-name (map-keys (cdar event-data)))))
+         (maelstrom-log-debug room "[room %s] Have read-ids %s (ours is %s)"
+                              (maelstrom-room-name room)
+                              read-ids
+                              (maelstrom-room-user-id room))
+         (when (seq-contains read-ids (maelstrom-room-user-id room))
+           (maelstrom-log-debug room "[room %s] Setting read receipt"
+                                (maelstrom-room-name room))
+           (oset room last-read-event-ts (map-nested-elt (cdar event-data)
+                                                         `(,(intern (maelstrom-room-user-id room)) ts))))))
+     content)))
 
 (cl-defmethod maelstrom-room-read-event-p ((room maelstrom-room) event)
   "Return non-nil if EVENT has been read in ROOM."
@@ -138,28 +145,18 @@ Key MSG-TYPE is the type of message, defaulting to \"m.text\"."
   (maelstrom-log-debug room "[room %s] Checking if %s has been read"
                        (maelstrom-room-name room)
                        event)
-  (if (not (oref room last-read-event))
-      t
-    (pcase-let* (((map ('origin\_server\_ts ts)) event)
-                 ((map ('origin\_server\_ts last-read-ts)) (oref room last-read-event)))
-      (< ts last-read-ts))))
-
-(cl-defmethod maelstrom-room-check-and-set-last-read-event ((room maelstrom-room) event)
-  "Update last-read-event for ROOM if EVENT has the correct event ID."
-  (maelstrom-log-debug room "[room %s] Checking %s to see if it matches %s"
-                       (maelstrom-room-name room)
-                       event (oref room last-read-event-id))
-  (pcase-let* (((map ('event\_id event-id)))
-               (last-id (oref room last-read-event-id)))
-    (when (and last-id (equal event-id last-id))
-      (oset room last-read-event event))))
+  (pcase-let* (((map ('origin\_server\_ts ts)) event)
+               (last-read-ts (oref room last-read-event-ts)))
+    (maelstrom-log-debug room "[room %s] Comparing our timestamp %s to theirs %s"
+                         (maelstrom-room-name room)
+                         last-read-ts ts)
+    (< ts last-read-ts)))
 
 (cl-defmethod maelstrom-room-update-last-read-event ((room maelstrom-room) event)
   "Update the actual last read event."
   (maelstrom-log-debug room "[room %s] Updating last read event to %s"
                        (maelstrom-room-name room) event)
-  (oset room last-read-event event)
-  (oset room last-read-event-id (map-elt event 'event_id)))
+  (oset room last-read-event-ts (map-elt event 'origin\_server\_ts)))
 
 (cl-defmethod maelstrom-room-send-read-receipt ((room maelstrom-room) event-id)
   "Send a read receipt from ROOM for event EVENT-ID."
@@ -204,8 +201,7 @@ NOTIFY-ONLY indicates that the caller only wants notifications for the events."
    data)
   (maelstrom-room-post-handle-events room manual notify-only)
   ;; Update the last handled event for ROOM
-  (oset room last-event (seq-elt data (1- (seq-length data))))
-  (maelstrom-room-check-and-set-last-read-event room (oref room last-event)))
+  (oset room last-event (seq-elt data (1- (seq-length data)))))
 
 (cl-defmethod maelstrom-room-handle-ephemeral-events ((room maelstrom-room) data)
   "Handle ephemeral events in DATA for ROOM."
@@ -426,7 +422,7 @@ Default implementation does nothing."
   (maelstrom-log-info room "Handling Receipt Event")
   (maelstrom-log-debug room "Receipt Event in Room %s - Event: %s"
                        (maelstrom-room-name room) event)
-  (maelstrom-room-update-last-read-id room event))
+  (maelstrom-room-update-last-read-ts room event))
 
 ;;; Notifications
 
