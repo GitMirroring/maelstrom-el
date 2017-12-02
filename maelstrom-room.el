@@ -201,7 +201,8 @@ NOTIFY-ONLY indicates that the caller only wants notifications for the events."
    data)
   (maelstrom-room-post-handle-events room manual notify-only)
   ;; Update the last handled event for ROOM
-  (oset room last-event (seq-elt data (1- (seq-length data)))))
+  (unless (seq-empty-p data)
+    (oset room last-event (seq-elt data (1- (seq-length data))))))
 
 (cl-defmethod maelstrom-room-handle-ephemeral-events ((room maelstrom-room) data)
   "Handle ephemeral events in DATA for ROOM."
@@ -232,6 +233,9 @@ Default implementation does nothing."
 (cl-defmethod maelstrom-room-load-events ((room maelstrom-room) &optional num-msgs-to-load)
   (maelstrom-log-info room "Last Token: %s" (oref room last-batch))
   (let ((callback (lambda (room data)
+                    (maelstrom-log-debug room "[room %s] Got %s as end token from load-events"
+                                         (maelstrom-room-name room)
+                                         (map-elt data 'end))
                     (maelstrom-room-update-last-batch room (map-elt data 'end))
                     ;; This is always manual
                     (maelstrom-room-handle-events room (seq-reverse (map-elt data 'chunk)) :manual t)
