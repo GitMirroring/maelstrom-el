@@ -188,7 +188,6 @@ DATA is an alist with the car as the room name symbol."
 
     (when-let ((room (map-elt (oref client rooms) room-id)))
       (maelstrom-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
-      (maelstrom-room-update-last-batch room (map-nested-elt room-state '(timeline prev\_batch)))
       (maelstrom-room-handle-ephemeral-events room (map-nested-elt room-state '(ephemeral events)))
       (maelstrom-room-handle-events room (map-nested-elt room-state '(timeline events))))))
 
