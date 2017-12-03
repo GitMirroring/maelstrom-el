@@ -34,13 +34,13 @@ $(emakedir)/local.mk:
 autoloads: $(PROJECT)-autoloads.el
 
 $(PROJECT)-autoloads.el:
-	@$(EMACS) \
+	@$(EMACS_CMD) \
 	--eval "(require 'package)" \
 	--eval "(setq inhibit-message t)" \
 	--eval "(package-generate-autoloads \"$(PROJECT)\" \"$(CURDIR)\")"
 
 check: compile
-	@$(EMACS) \
+	@$(EMACS_CMD) \
 	--load "ert" \
 	--load "$(PROJECT)-tests.el" \
 	-f ert-run-tests-batch-and-exit
