@@ -39,12 +39,18 @@ SOURCE=maelstrom-logger.el maelstrom-transport.el maelstrom-api.el \
 include $(emakedir)/base.mk
 
 maelstrom-logger.elc:
-maelstrom-api.elc: maelstrom-logger.elc
-maelstrom-client.elc: maelstrom-logger.elc maelstrom-api.elc maelstrom-sync.elc
+maelstrom-api.elc: maelstrom-logger.elc maelstrom-compat.elc
+maelstrom-client.elc: maelstrom-logger.elc \
+	maelstrom-api.elc \
+	maelstrom-sync.elc \
+	maelstrom-util.elc
 maelstrom-sync.elc: maelstrom-logger.elc maelstrom-api.elc
-maelstrom-room.elc: maelstrom-logger.elc maelstrom-client.elc
+maelstrom-room.elc: maelstrom-logger.elc maelstrom-client.elc maelstrom-compat.elc
 maelstrom-user.elc: maelstrom-logger.elc maelstrom-room.elc
-maelstrom.elc: maelstrom-logger.elc maelstrom-client.elc maelstrom-buffer-room.elc
+maelstrom.elc: maelstrom-logger.elc \
+	maelstrom-client.elc \
+	maelstrom-buffer-room.elc \
+	maelstrom-util.elc
 maelstrom-notifier.elc: maelstrom-logger.elc
 maelstrom-transport.elc: maelstrom-logger.elc
 
