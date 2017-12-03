@@ -26,6 +26,7 @@
 
 ;;; Code:
 
+(require 'maelstrom-compat)
 (require 'eieio-base)
 (require 'map)
 (require 'subr-x)
@@ -133,7 +134,7 @@ LOGIN-TYPE is the value for the `type' key.
 ARG-LIST is an alist of additional key/values to add to the submitted JSON."
   (let ((cb (cl-function
              (lambda (api callback data)
-               (when-let ((token (map-elt data 'access_token)))
+               (when-let* ((token (map-elt data 'access_token)))
                  (maelstrom-log-debug api "Got access token: %s" token)
                  (oset api :access-token token)
                  (when callback (funcall callback api data)))))))
@@ -284,9 +285,9 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                                             &key (reason "") profile timestamp)
   (let ((body `(("membership" . ,membership)
                 ("reason"     . ,reason))))
-    (when-let (display-name (map-elt profile 'display-name))
+    (when-let* ((display-name (map-elt profile 'display-name)))
       (map-put body "displayname" display-name))
-    (when-let (avatar-url (map-elt profile 'avatar-url))
+    (when-let* ((avatar-url (map-elt profile 'avatar-url)))
       (map-put body "avatar_url" avatar-url))
     (maelstrom-api-send-state-event api room-id "m.room.member" body
                                     :state-key user-id

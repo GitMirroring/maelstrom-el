@@ -44,7 +44,7 @@
   (maelstrom-room-send-message maelstrom-current-room msg-str))
 
 (defun maelstrom-kill-current-room (&optional kill-buf)
-  (when-let ((room maelstrom-current-room))
+  (when-let* ((room maelstrom-current-room))
     (maelstrom-room-deactivate room kill-buf)))
 
 (defun maelstrom-handle-typing-current-room ()
@@ -67,8 +67,8 @@
   (cl-call-next-method))
 
 (cl-defmethod maelstrom-room-deactivate :around ((room maelstrom-buffer-room) &optional (kill-buf t))
-  (when-let ((want-to-kill kill-buf)
-             (buf (maelstrom-room-buffer room)))
+  (when-let* ((want-to-kill kill-buf)
+              (buf (maelstrom-room-buffer room)))
     (kill-buffer buf))
   (cl-call-next-method))
 

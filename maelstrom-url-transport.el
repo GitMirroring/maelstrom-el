@@ -46,7 +46,7 @@
 
 (cl-defmethod maelstrom-url-transport-parse-response ((tport maelstrom-url-transport))
   "Parse the response buffer and returns the JSON-decoded version of it."
-  (when-let ((headers (eww-parse-headers)))
+  (when-let* ((headers (eww-parse-headers)))
     (maelstrom-log-debug tport "Headers: %s" headers)
     (json-read)))
 
@@ -67,17 +67,17 @@
          ;; (url-registered-auth-schemes nil) ;; We're handling Authorization, so URL doesn't have to
          (sync (not callback)))
     (if (not sync)
-        (when-let ((buf (url-retrieve url 'maelstrom--url-retrieve-callback
-                                      (list tport callback))))
+        (when-let* ((buf (url-retrieve url 'maelstrom--url-retrieve-callback
+                                       (list tport callback))))
           (push buf (oref tport buffers)))
-      (when-let ((buf (url-retrieve-synchronously url t nil (oref tport timeout))))
+      (when-let* ((buf (url-retrieve-synchronously url t nil (oref tport timeout))))
         (with-current-buffer buf
           (maelstrom-url-transport-parse-response tport))))))
 
 (cl-defmethod maelstrom-transport-cancel ((tport maelstrom-url-transport))
   (dolist (buf (oref tport buffers))
-    (when-let ((proc (and (buffer-live-p buf)
-                          (get-buffer-process buf))))
+    (when-let* ((proc (and (buffer-live-p buf)
+                           (get-buffer-process buf))))
       (maelstrom-log tport 'url-tport-debug
                      "Deleting process %s" proc)
       (delete-process proc)))

@@ -27,6 +27,7 @@
 
 ;;; Code:
 
+(require 'maelstrom-compat)
 (require 'maelstrom-api)
 (require 'maelstrom-client)
 (require 'maelstrom-logger)
@@ -120,7 +121,7 @@ Key MSG-TYPE is the type of message, defaulting to \"m.text\"."
   (maelstrom-log-debug room "[room %s] Updating read receipt from %s"
                        (maelstrom-room-name room)
                        event)
-  (when-let ((content (map-elt event 'content)))
+  (when-let* ((content (map-elt event 'content)))
     (map-do
      (lambda (event-id event-data)
        (maelstrom-log-debug room "[room %s] Looking at event %s"

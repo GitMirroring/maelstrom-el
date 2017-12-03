@@ -69,8 +69,8 @@
 (cl-defmethod maelstrom-transport-cancel ((tport maelstrom-request-transport))
   "Cancel and remove all responses from TPORT."
   (dolist (resp (oref tport responses))
-    (when-let ((buffer (request-response--buffer resp))
-               (proc (and (buffer-live-p buffer) (get-buffer-process buffer))))
+    (when-let* ((buffer (request-response--buffer resp))
+                (proc (and (buffer-live-p buffer) (get-buffer-process buffer))))
       (funcall (request--choose-backend 'terminate-process) proc)))
   (oset tport :responses nil))
 

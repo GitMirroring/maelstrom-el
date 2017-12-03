@@ -216,28 +216,28 @@ LOGGER is a maelstrom-logger."
                                         (sync-settings maelstrom-default-sync-settings)
                                         (notifier-settings maelstrom-default-notifier-settings)
                                         (transport-settings maelstrom-default-transport-settings))
-  (when-let ((new-logger (apply 'maelstrom-create-logger
-                                name
-                                (maelstrom-combine-plists
-                                 maelstrom-default-log-settings
-                                 log-settings)))
-             (new-transport (maelstrom-create-transport new-logger
-                                                        (maelstrom-combine-plists
-                                                         maelstrom-default-transport-settings
-                                                         transport-settings)))
-             (new-api (maelstrom-api :base-url homeserver-url
-                                     :logger new-logger
-                                     :tport new-transport))
-             (new-notifier (maelstrom-create-notifier new-logger
-                                                      (maelstrom-combine-plists
-                                                       maelstrom-default-notifier-settings
-                                                       notifier-settings)))
-             (new-client (maelstrom-client :name name
-                                           :api new-api
-                                           :logger new-logger
-                                           :username username
-                                           :room-settings room-settings
-                                           :notifier new-notifier)))
+  (when-let* ((new-logger (apply 'maelstrom-create-logger
+                                 name
+                                 (maelstrom-combine-plists
+                                  maelstrom-default-log-settings
+                                  log-settings)))
+              (new-transport (maelstrom-create-transport new-logger
+                                                         (maelstrom-combine-plists
+                                                          maelstrom-default-transport-settings
+                                                          transport-settings)))
+              (new-api (maelstrom-api :base-url homeserver-url
+                                      :logger new-logger
+                                      :tport new-transport))
+              (new-notifier (maelstrom-create-notifier new-logger
+                                                       (maelstrom-combine-plists
+                                                        maelstrom-default-notifier-settings
+                                                        notifier-settings)))
+              (new-client (maelstrom-client :name name
+                                            :api new-api
+                                            :logger new-logger
+                                            :username username
+                                            :room-settings room-settings
+                                            :notifier new-notifier)))
     (oset new-client :sync (apply 'maelstrom-create-sync
                                   new-client
                                   new-logger
@@ -253,14 +253,14 @@ LOGGER is a maelstrom-logger."
                                           (sync-settings maelstrom-default-sync-settings)
                                           (notifier-settings maelstrom-default-notifier-settings)
                                           (transport-settings maelstrom-default-transport-settings))
-  (when-let ((new-client (maelstrom-create-client :name name
-                                                  :homeserver-url homeserver-url
-                                                  :username username
-                                                  :room-settings room-settings
-                                                  :log-settings log-settings
-                                                  :sync-settings sync-settings
-                                                  :notifier-settings notifier-settings
-                                                  :transport-settings transport-settings)))
+  (when-let* ((new-client (maelstrom-create-client :name name
+                                                   :homeserver-url homeserver-url
+                                                   :username username
+                                                   :room-settings room-settings
+                                                   :log-settings log-settings
+                                                   :sync-settings sync-settings
+                                                   :notifier-settings notifier-settings
+                                                   :transport-settings transport-settings)))
     (map-put maelstrom-registered-clients name new-client)
     (when default
       (setq maelstrom-default-client new-client))))
@@ -386,7 +386,7 @@ If prefix arg is given, use other window."
 
 (defun maelstrom-set-logged-levels (client levels)
   (interactive
-   (when-let ((clnt (maelstrom--choose-client (not current-prefix-arg))))
+   (when-let* ((clnt (maelstrom--choose-client (not current-prefix-arg))))
      (list clnt (read-minibuffer "Logged Levels: " (prin1-to-string (oref (oref clnt logger) logged-levels))))))
   (maelstrom-logged-set-logged-levels client levels))
 

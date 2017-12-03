@@ -81,14 +81,14 @@ the room settings overriding the default settings.")
     (maelstrom-logged-set-logged-levels room levels)))
 
 (cl-defmethod maelstrom-client-get-password ((client maelstrom-client))
-  (when-let ((auth-source-creation-prompts
-              '((username . "Matrix identity: ")
-                (secret . "Matrix password for %u (homeserver: %h): ")))
-             (found (nth 0 (auth-source-search :host (maelstrom-client-homeserver-host client)
-                                               :user (oref client username)
-                                               :require '(:user :secret)
-                                               :create t)))
-             (secret (plist-get found :secret)))
+  (when-let* ((auth-source-creation-prompts
+               '((username . "Matrix identity: ")
+                 (secret . "Matrix password for %u (homeserver: %h): ")))
+              (found (nth 0 (auth-source-search :host (maelstrom-client-homeserver-host client)
+                                                :user (oref client username)
+                                                :require '(:user :secret)
+                                                :create t)))
+              (secret (plist-get found :secret)))
     (let ((save-func (plist-get found :save-function)))
       (when save-func (funcall save-func)))
     (if (functionp secret)
@@ -186,7 +186,7 @@ DATA is an alist with the car as the room name symbol."
     (unless (map-contains-key (oref client rooms) room-id)
       (maelstrom-client-add-room client room-id room-state))
 
-    (when-let ((room (map-elt (oref client rooms) room-id)))
+    (when-let* ((room (map-elt (oref client rooms) room-id)))
       (maelstrom-log-debug client "Passing room state to room %s; state: %s" room-id room-state)
       (maelstrom-room-handle-ephemeral-events room (map-nested-elt room-state '(ephemeral events)))
       (maelstrom-room-handle-events room (map-nested-elt room-state '(timeline events))))))
@@ -195,7 +195,7 @@ DATA is an alist with the car as the room name symbol."
   (let ((room-id (car data)))
     (maelstrom-log-info client "Handling Leave for %s" room-id)
     ;; Ignore invitations to joined rooms
-    (when-let ((room (map-elt (oref client rooms) room-id)))
+    (when-let* ((room (map-elt (oref client rooms) room-id)))
       (maelstrom-log-info client "Leaving Room %s" (maelstrom-room-name room))
       ;; Delete the room, along with its buffer
       (maelstrom-room-destroy room)
