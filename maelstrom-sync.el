@@ -3,7 +3,7 @@
 ;; Copyright (c) 2017 Ian Dunn
 
 ;; Author: Ian Dunn <dunni@gnu.org>
-;; Version: 1.0
+;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
 
