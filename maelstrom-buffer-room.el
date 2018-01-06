@@ -74,7 +74,7 @@
 
 (cl-defmethod maelstrom-room-buffer-name ((room maelstrom-buffer-room))
   "Name of the buffer."
-  (format "*Maelstrom* - %s - %s" (oref (oref room client) name) (oref room name)))
+  (format "*Maelstrom - %s - %s*" (oref (oref room client) name) (oref room name)))
 
 (cl-defmethod maelstrom-room--prepare-room-buffer ((room maelstrom-buffer-room))
   "Prepare a buffer for ROOM, if it has one.
