@@ -101,7 +101,7 @@ This function should be called while ROOM's buffer is current."
                              (current-buffer))
       (cl-call-next-method))))
 
-(define-advice select-window (:after (window &optional norecord) maelstrom-buffer)
+(define-advice select-window (:after (_window &optional _norecord) maelstrom-buffer)
   "Mark all room events as read when interactively switching to a Maelstrom buffer room."
   (when (and maelstrom-current-room
              (cl-typep maelstrom-current-room 'maelstrom-buffer-room))
