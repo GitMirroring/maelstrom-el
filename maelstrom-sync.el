@@ -38,7 +38,7 @@
                   :type timer)
    (max-retries :initarg :max-retries
                 :type integer
-                :initform 3
+                :initform 10
                 :documentation "Maximum amount of retries before declaring connection lost.")
    (sync-retries :initarg :sync-retries
                  :type integer
@@ -49,6 +49,12 @@
                :initform 30000
                :documentation "Maximum time to wait for a sync response before
 canceling the sync and attempting another one.")
+   (sync-retry-wait-interval-ms
+    :initarg :sync-retry-wait-interval-ms
+    :type integer
+    :initform 30000 ;; 30s
+    :documentation
+    "Amount of time to wait before retrying a failed sync attempt.")
    (callback :initarg :callback
              :type function
              :initform #'identity
@@ -117,12 +123,12 @@ Repeatedly sends /sync queries."
 
 (cl-defmethod maelstrom-sync--watchdog-driver ((sync maelstrom-sync))
   "Called when CLIENT has waited too long for a sync response."
-  (with-slots (api sync-retries max-retries watchdog-timeout-callback) sync
+  (with-slots (api sync-retries max-retries sync-retry-wait-interval-ms watchdog-timeout-callback) sync
     (maelstrom-api-cancel-request api)
     (cl-incf sync-retries)
     ;; If we haven't exceeded the max retries yet, try again
     (if (< sync-retries max-retries)
-        (maelstrom-sync-driver sync)
+        (run-at-time (/ sync-retry-wait-interval-ms 1000.0) nil 'maelstrom-sync-driver sync)
       (message "Maelstrom: Max sync retries exceeded; logging out")
       ;; We don't have a connection, so don't bother sending the logout command
       (funcall watchdog-timeout-callback))))
@@ -132,7 +138,8 @@ Repeatedly sends /sync queries."
   (timer-set-time watchdog
                   (timer-next-integral-multiple-of-time (current-time) timeout)
                   timeout)
-  (timer-set-function watchdog 'maelstrom-sync--watchdog-driver (list sync))
+  (timer-set-function watchdog 'maelstrom-sync--watchdog-driver
+                      (list sync))
   (timer-activate watchdog t) ;; Make watchdog inactive to start
   (oset sync sync-watchdog watchdog))
 

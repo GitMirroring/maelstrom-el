@@ -115,6 +115,7 @@ the room settings overriding the default settings.")
   (maelstrom-sync-driver (oref client sync)))
 
 (cl-defmethod maelstrom-client-logout ((client maelstrom-client))
+  (maelstrom-sync-cancel (oref client sync))
   (maelstrom-api-logout (oref client api)
                         :callback (apply-partially 'maelstrom-client-handle-logout client)))
 
