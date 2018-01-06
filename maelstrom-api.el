@@ -33,6 +33,7 @@
 (require 'maelstrom-transport)
 (require 'json)
 (require 'maelstrom-logger)
+(require 'maelstrom-util)
 
 (defclass maelstrom-api (maelstrom-logged)
   ((base-url :initarg :base-url
@@ -212,7 +213,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 
 (cl-defmethod maelstrom-api-send-message ((api maelstrom-api) room-id body &key (msg-type "m.text") timestamp)
   (let ((final-content `(("msgtype" . ,msg-type)
-                         ("body"    . ,body))))
+                         ("body"    . ,(maelstrom-encode-string body)))))
     (maelstrom-api-send-message-event
      api room-id "m.room.message"
      final-content :timestamp timestamp)))

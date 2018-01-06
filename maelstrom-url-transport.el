@@ -46,9 +46,13 @@
 
 (cl-defmethod maelstrom-url-transport-parse-response ((tport maelstrom-url-transport))
   "Parse the response buffer and returns the JSON-decoded version of it."
-  (when-let* ((headers (eww-parse-headers)))
+  ;; Decode the response buffer so we get proper UTF-8 characters.  We have to
+  ;; get the result as a string, since URL won't replace the buffer contents.
+  (when-let* ((headers (eww-parse-headers))
+              (decoded-response (decode-coding-region (point) (point-max) 'utf-8 t)))
     (maelstrom-log-debug tport "Headers: %s" headers)
-    (json-read)))
+    (maelstrom-log-debug tport "Decoded Response: %s" decoded-response)
+    (json-read-from-string decoded-response)))
 
 (defun maelstrom--url-encode-param (param-cons)
   (format "%s=%s"

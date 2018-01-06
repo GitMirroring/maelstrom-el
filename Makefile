@@ -39,7 +39,7 @@ SOURCE=maelstrom-logger.el maelstrom-transport.el maelstrom-api.el \
 include $(emakedir)/base.mk
 
 maelstrom-logger.elc:
-maelstrom-api.elc: maelstrom-logger.elc maelstrom-compat.elc
+maelstrom-api.elc: maelstrom-logger.elc maelstrom-compat.elc maelstrom-util.elc
 maelstrom-client.elc: maelstrom-logger.elc \
 	maelstrom-api.elc \
 	maelstrom-sync.elc \

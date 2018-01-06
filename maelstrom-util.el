@@ -49,6 +49,12 @@ ones and overrule settings in the other lists."
 	(setq rtn (plist-put rtn p v))))
     rtn))
 
+(defun maelstrom-encode-string (string)
+  "Encode STRING to allow transmission over HTTP."
+  (if (multibyte-string-p string)
+      (encode-coding-string string 'utf-8)
+    string))
+
 (provide 'maelstrom-util)
 
 ;;; maelstrom-util.el ends here
