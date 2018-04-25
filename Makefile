@@ -21,7 +21,7 @@ include $(emakedir)/psettings.mk
 
 transports = maelstrom-url-transport.el
 notifiers = maelstrom-notify-notifier.el
-rooms = maelstrom-buffer-room.el maelstrom-sink-room.el
+rooms = maelstrom-buffer-room.el maelstrom-sink-room.el maelstrom-ui-room.el
 
 have_extensions = $(wildcard "maelstrom-request-transport.el")
 
@@ -56,7 +56,7 @@ maelstrom-transport.elc: maelstrom-logger.elc
 
 maelstrom-request-transport.elc maelstrom-url-transport.elc: maelstrom-transport.elc
 maelstrom-alert-notifier.elc maelstrom-notify-notifier.elc: maelstrom-notifier.elc
-maelstrom-lui-room.elc:  maelstrom-buffer-room.elc maelstrom-room.elc
+maelstrom-ui-room.elc maelstrom-lui-room.elc:  maelstrom-buffer-room.elc maelstrom-room.elc
 maelstrom-buffer-room.elc: maelstrom-room.elc
 
 include $(emakedir)/ptargets.mk
