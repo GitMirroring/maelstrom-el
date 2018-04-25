@@ -6,7 +6,7 @@
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
 ;; Package-Requires: ((emacs "25.1") (json "1.4") (eieio "1.4"))
-;; Version: 0.1
+;; Version: 0.2
 
 ;; This file is NOT part of GNU Emacs.
 
@@ -192,11 +192,14 @@ LOGGER is a maelstrom-logger."
                 :logger logger
                 final-settings))))
 
-(cl-defun maelstrom-create-sync (client logger api &key interval-ms max-retries timeout-ms)
+(cl-defun maelstrom-create-sync (client logger api
+                                        &key interval-ms max-retries timeout-ms
+                                        sync-retry-wait-interval-ms)
   (let* ((new-sync (maelstrom-sync :api api
                                    :logger logger
                                    :interval-ms interval-ms
-                                   :max-retries max-retries))
+                                   :max-retries max-retries
+                                   :sync-retry-wait-interval-ms sync-retry-wait-interval-ms))
          (watchdog (timer-create)))
     ;; Finish settings up the sync handler
     (oset new-sync :callback
