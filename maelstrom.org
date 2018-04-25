@@ -45,36 +45,43 @@ First, you'll need to set up a client definition in your .emacs file:
    :default t   ;; Whether this should be the default client
    :base-url "https://matrix.org" ;; Homeserver URL
    :username "@me:matrix.org" ;; User ID on the homeserver
-   :sync-interval 100 ;; How often to sync with the homeserver, in ms
-   :room-type #'maelstrom-lui-room
-   :notifier-type #'maelstrom-alert-notifier
-   :transport-type #'maelstrom-request-transport)
+   :sync-settings
+   '(:interval-ms 100 ;; How often to sync with the homeserver
+     :timeout-ms 30000
+     :max-retries 60)
+   :log-settings
+   '(:logged-levels (info)
+     :log-format "%t [%l] %m"
+     :time-format "%H:%M:%S")
+   :room-settings
+   '(("Notification Room" .
+      (:type maelstrom-sink-room
+       :live t
+       :suppress-notifications t
+       :callbacks (my-special-callback)))
+      ("Test Room" .
+       (:type maelstrom-ui-room
+        :num-msgs-to-load 40))
+      (default .
+        (:type maelstrom-lui-room
+         :num-msgs-to-load 40)))
+   :notifier-settings '(:type maelstrom-notify-notifier)
+   :transport-settings '(:type maelstrom-url-transport))
 #+END_SRC
 
-Most of these are straightforward to anyone who's used Matrix already.
+Some of these are straightforward to anyone who's used Matrix already.
 
 The last three are specific to maelstrom.  The design of maelstrom is modular,
 thus allowing different packages to be easily integrated into it with minimal
 hassle.  These three are the transport, notifier, and room type.
 
-For a basic setup, you'll likely want to use LUI, alert, and request, as the
-latter two allow for customization within themselves, and LUI is the only
-well-developed chat interface known to the developers at the time of writing.
-
 More advanced users may want to use a different backend for one or more of
 these.  The short version is just specify the class type of the object, which
 will be used to create the object later on.
 
-Don't worry about loading any backend files; maelstrom will handle that for you, so
-long as the files are in the load path.  I've found this snippet to help with
-the load path:
-
-#+BEGIN_SRC emacs-lisp
-(let* ((maelstrom-path (file-name-directory (locate-library "maelstrom")))
-       (paths '("transports" "rooms" "notifiers")))
-  (dolist (path paths)
-    (add-to-list 'load-path (expand-file-name path maelstrom-path))))
-#+END_SRC
+Don't worry about loading any backend files; maelstrom will handle that for you,
+so long as the files are in the load path, and have the same name as the class
+type.  The builtin backends are all in the same directory as maelstrom.
 
 * Usage
 Now that you've got a client registered, we can move onto the basics of using
@@ -90,10 +97,187 @@ every time you do this.
 Once you're inside a room, just type and push enter.  To load more messages for
 the room, use ~maelstrom-room-load-message-for-current-room~.
 
-* FIXME Advanced Setup
+* Advanced Setup
 
-- Mention passing settings to the notifiers, transports, and rooms
-- Mention log settings
+Each of the following settings have a default counterpart:
+maelstrom-default-OBJECT-settings.  Each of these defaults can be customized
+using Emacs's customization interface.
+
+** Sync Settings
+
+The sync settings determine how often and how long to try syncing with the homeserver.
+
+- interval-ms :: time between syncs, in milliseconds.  This is the time reported
+                 to the server, so it will likely wait this long as well.
+                 Defaults to 100ms.
+- timeout-ms :: how long to wait for a sync reply before declaring the server
+                offline.  Defaults to 30s.
+- max-retries :: After a failed sync, a retry will be sent.  After this many
+                 retries, declare the homeserver dead and give up.  Defaults
+                 to 10.
+- sync-retry-wait-interval-ms :: Time to wait before sending a sync retry.
+     Defaults to 30s.
+
+** Log Settings
+
+Log settings determine what information is reported in the log.  This is
+important, especially when submitting bug reports.
+
+Maelstrom uses log keywords, not necessarily levels (ignore the fact that we
+call them levels).  Thus, setting "debug" as a logged level will not enable
+"info".
+
+- logged-levels :: A list of the logged levels, such as ~(info)~ or ~(info debug)~.
+                   Defaults to ~(info error debug)~.
+- time-format :: format of the timestamp in log entries.  This is passed
+                 straight to ~format-time-string~.
+- log-format :: the format of logged entries:
+                - %l for level
+                - %m for message
+                - %t for time
+
+The logs for CLIENT_NAME will then show up in a buffer named
+"~maelstrom-log-buffer-prefix~ - CLIENT_NAME".  By default, this is a hidden
+buffer (prefixed with a space).  The prefix can be customized.
+
+** Room Settings
+
+Room settings determine how a room is configured.  Each room backend has its own
+settings.  As with all other backends, to specify a room backend, use the
+~:type~ keyword.
+
+Example settings:
+
+#+begin_src emacs-lisp
+:room-settings
+'((default .
+   (:type maelstrom-lui-room
+    :num-msgs-to-load 40)))
+#+end_src
+
+Rooms are unique from the other settings in that each room can be individually
+configured.  Room settings are therefore an alist, with the key either a string
+(for the room name) or the keyword ~default~.  See the docstring of
+~maelstrom-default-room-settings~ for more information.
+
+Specific settings and default settings are merged when creating the room, with
+specific taking precedence over default.
+
+Each room type has the following configuration options:
+
+- num-msgs-to-load :: the default number of messages to load in the room.
+     Defaults to 10.
+- live :: whether the room should receive events as they are received.  By
+          default, this is nil until a room is activated.  For buffer-based
+          rooms (such as UI or LUI), activation means creating the buffer.
+- suppress-notifications :: whether to suppress notifications for the room.
+
+There are three main types of rooms:
+
+*** UI
+A ~maelstrom-ui-room~ uses maelstrom's native UI to display a room's history in
+a buffer.  It allows the following configuration:
+
+- timestamp-format :: format of the timestamp in the room.  Passed straight to
+     ~format-time-string~, so check the docstring there for the format flags.
+- display-format :: format for displaying messages.  The following specifiers
+                    are recognized:
+  - %t timestamp, as specified in timestamp-format
+  - %u name of the user that sent the message
+  - %s contents of the message
+  - %% literal %
+
+Example configuration:
+
+#+begin_src emacs-lisp
+(default .
+  (:type maelstrom-ui-room
+   :num-msgs-to-load 40
+   :timestamp-format "[%Y-%m-%d %H:%M:%S]"
+   :display-format "%t %u> %s\n"))
+#+end_src
+
+*** Sink
+A ~maelstrom-sink-room~ does *not* display messages in a buffer.  Instead, it
+passes them to a series of callbacks, each of the following signature:
+
+#+begin_src emacs-lisp
+(defun my-example-callback (room sender timestamp-ms content)
+  )
+#+end_src
+
+One possible use is for a bridge status room.  A callback of use for that would
+be to report errors as they arise.
+
+Example Configuration:
+
+#+begin_src emacs-lisp
+(defun my-hangouts-protocol-callback (room sender _timestamp-ms content)
+  (save-match-data
+    (let ((message (map-elt content 'body)))
+      (when (and (string-match "retry attempt count is now \\([0-9]+\\)" message)
+                 (> (string-to-number (match-string 1 message)) 3))
+        (maelstrom-room-notify room sender message)))))
+
+("Hangouts Protocol" .
+ (:type maelstrom-sink-room
+  :live t
+  :suppress-notifications t
+  :callbacks (my-hangouts-protocol-callback)))
+#+end_src
+
+Note that live and suppress-notifications are both set to t.  This allows
+receiving messages immediately for the room (it's always live), but never
+displaying them.
+
+*** LUI
+A ~maelstrom-lui-room~ uses LUI to display a room's history in a buffer.  It
+doesn't provide any further configuration beyond the default settings.
+** Notifier Settings
+
+A notifier determines how notifications are displayed.
+
+There is only one setting shared between all notifiers: extra-settings.  These
+are settings passed directly down to the notification backend.
+*** Notify
+The notify backend (maelstrom-notify-notifier) uses ~notifications-notify~ to
+display notifications.  Any settings that can be specified in
+~notifications-notify~ can be passed as extra settings to the notifier.
+
+#+begin_src emacs-lisp
+:notifier-settings
+`(:type maelstrom-notify-notifier
+  :extra-settings
+  (:app-icon ,my-app-icon
+   :timeout 30000
+   :category "IMPORTANT!"))
+#+end_src
+*** Alert
+The alert backend (maelstrom-alert-notifier) uses the alert package to display
+notifications.
+
+Once again, any extra settings are passed straight to alert as arguments.
+
+** Transport Settings
+
+A transport determines how data is transported between you and your homeserver.
+
+The following settings are common to all transports:
+
+- timeout :: timeout of the server connections, in seconds.  Defaults to nil (no
+             timeout).
+
+*** url-retrieve
+The url-retrieve backend (maelstrom-url-transport) uses Emacs's builtin
+~url-retrieve~ package to handle transportation.
+
+There are no additional configuration parameters.
+
+*** request
+The request backend (maelstrom-request-transport) uses the request library to do
+its dirty work.
+
+There are no additional configuration parameters.
 
 * Extending Maelstrom
 The modular design of maelstrom allows for easy (relatively speaking) extension,
