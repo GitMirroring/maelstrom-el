@@ -34,7 +34,7 @@
 (define-derived-mode maelstrom-lui-mode lui-mode "Maelstrom Room"
   "Major mode for Maelstrom client buffers using LUI.
 
-\\{maelstrom-client-lui-mode-map}"
+\\{maelstrom-lui-mode-map}"
   ;; Fix any issues with remote files
   (setq-local default-directory (expand-file-name (concat (or (getenv "HOME") "~") "/")))
   (lui-set-prompt lui-prompt-string)
