@@ -194,7 +194,7 @@ LOGGER is a maelstrom-logger."
 
 (cl-defun maelstrom-create-sync (client logger api
                                         &key interval-ms max-retries timeout-ms
-                                        sync-retry-wait-interval-ms)
+                                        (sync-retry-wait-interval-ms 30000))
   (let* ((new-sync (maelstrom-sync :api api
                                    :logger logger
                                    :interval-ms interval-ms
