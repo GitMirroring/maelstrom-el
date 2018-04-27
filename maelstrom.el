@@ -393,6 +393,13 @@ If prefix arg is given, use other window."
      (list clnt (read-minibuffer "Logged Levels: " (prin1-to-string (oref (oref clnt logger) logged-levels))))))
   (maelstrom-logged-set-logged-levels client levels))
 
+(defun maelstrom-create-room (client room-name visibility)
+  (interactive
+   (list (maelstrom--choose-client nil)
+         (read-string "Name: ")
+         (completing-read "Visibility: " '("public" "private"))))
+  (maelstrom-client-create-room client room-name visibility))
+
 (provide 'maelstrom)
 
 ;;; maelstrom.el ends here

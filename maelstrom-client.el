@@ -242,6 +242,17 @@ DATA is an alist with the car as the room name symbol."
     (seq-do (lambda (data) (maelstrom-client-room-leave-handler client data)) leave)
     (seq-do (lambda (data) (maelstrom-client-room-invite-handler client data)) invite)))
 
+(cl-defmethod maelstrom-client-leave-room ((client maelstrom-client) (room maelstrom-room))
+  (maelstrom-api-leave-room (oref client api) (oref room id)))
+
+(cl-defmethod maelstrom-client-join-room ((client maelstrom-client) room-id)
+  (maelstrom-api-join-room (oref client api) room-id))
+
+(cl-defmethod maelstrom-client-create-room ((client maelstrom-client) room-name visibility)
+  (maelstrom-api-create-room (oref client api)
+                             :room-alias room-name
+                             :public (string-equal visibility "public")))
+
 (provide 'maelstrom-client)
 
 ;;; maelstrom-client.el ends here

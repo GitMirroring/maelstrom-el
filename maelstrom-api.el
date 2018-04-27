@@ -107,7 +107,9 @@
   (ignore api)
   (maelstrom-log-debug api "Result of PUT/POST: data=%s" data))
 
-(cl-defmethod maelstrom-api-put ((api maelstrom-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
+(cl-defmethod maelstrom-api-put ((api maelstrom-api) path
+                                 &key query-params content
+                                 headers callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'maelstrom-api-default-callback api)))
   (maelstrom-api-request api "PUT" path
                          :query-params query-params
@@ -116,7 +118,9 @@
                          :api-path api-path
                          :headers headers))
 
-(cl-defmethod maelstrom-api-post ((api maelstrom-api) path &key query-params content headers callback (api-path "/_matrix/client/r0"))
+(cl-defmethod maelstrom-api-post ((api maelstrom-api) path
+                                  &key query-params content headers
+                                  callback (api-path "/_matrix/client/r0"))
   (setq callback (or callback (apply-partially #'maelstrom-api-default-callback api)))
   (maelstrom-api-request api "POST" path
                          :query-params query-params
@@ -177,10 +181,10 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                        :callback callback)))
 
 ;; TODO Handle Responses for each of these; return it to the user or run a callback
-(cl-defmethod maelstrom-api-create-room ((api maelstrom-api) &key room-id public invitees)
+(cl-defmethod maelstrom-api-create-room ((api maelstrom-api) &key room-alias public invitees)
   (let ((content `(("visibility" . ,(if public "public" "private")))))
-    (when room-id
-      (map-put content "room_alias_name" room-id))
+    (when room-alias
+      (map-put content "room_alias_name" room-alias))
     (when invitees
       (map-put content "invite" invitees))
     (maelstrom-api-post api "/createRoom" :content content)))
@@ -270,6 +274,9 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (maelstrom-api-send-state-event api room-id "m.room.topic" body :timestamp timestamp)))
 
 (cl-defmethod maelstrom-api-join-room ((api maelstrom-api) room-id)
+  (maelstrom-api-post api (format "/rooms/%s/join" room-id)))
+
+(cl-defmethod maelstrom-api-leave-room ((api maelstrom-api) room-id)
   (maelstrom-api-post api (format "/rooms/%s/leave" room-id)))
 
 (cl-defmethod maelstrom-api-invite-user ((api maelstrom-api) room-id user-id)
@@ -380,6 +387,31 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 (cl-defmethod maelstrom-api-send-read-markers ((api maelstrom-api) room-id events)
   (maelstrom-api-post api (format "/rooms/%s/read_markers" (url-hexify-string (symbol-name room-id)))
                       :content events))
+
+(cl-defmethod maelstrom-api-get-server-rooms ((api maelstrom-api) limit since callback)
+  "Get a page of public server rooms.
+
+API is the api driver for the request.
+
+LIMIT is the maximum number of results returned.
+
+SINCE is a string of a previous request.  Pass an empty string to
+start the request over.
+
+CALLBACK is a function of two arguments: API and the returned
+data from the request.
+
+API Reference:
+https://matrix.org/docs/spec/client_server/r0.3.0.html#get-matrix-client-r0-publicrooms"
+  (let ((query-params `(("limit" . ,limit)
+                        ("since" . ,since)))
+        (cb (cl-function
+             (lambda (api callback data)
+               ;; data contains a map of information
+               (funcall callback api data)))))
+    (maelstrom-api-get api "publicRooms"
+                       :query-params query-params
+                       :callback cb)))
 
 (provide 'maelstrom-api)
 ;;; maelstrom-api.el ends here
