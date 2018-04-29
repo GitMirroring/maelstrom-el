@@ -232,20 +232,21 @@ The following specifiers are recognized:
     (oset room output-marker (oref room old-marker))))
 
 (cl-defmethod maelstrom-room-handle-typing-event :after ((room maelstrom-ui-room) event)
-  (save-mark-and-excursion
-    (goto-char (marker-position (oref room typing-marker)))
-    ;; Delete the current line
-    (delete-region (point) (save-mark-and-excursion (end-of-line) (point)))
-    (let* ((typing-users (mapcar
-                          (lambda (user-id)
-                            (maelstrom-room-get-sender room user-id))
-                          (map-nested-elt event '(content user_ids))))
-           (verb (if (> (seq-length typing-users) 1) "are" "is")))
-      (unless (seq-empty-p typing-users)
-        (insert (string-join typing-users ",")
-                " "
-                verb
-                " typing...")))))
+  (when (eq (current-buffer) (maelstrom-room-buffer room))
+    (save-mark-and-excursion
+      (goto-char (marker-position (oref room typing-marker)))
+      ;; Delete the current line
+      (delete-region (point) (save-mark-and-excursion (end-of-line) (point)))
+      (let* ((typing-users (mapcar
+                            (lambda (user-id)
+                              (maelstrom-room-get-sender room user-id))
+                            (map-nested-elt event '(content user_ids))))
+             (verb (if (> (seq-length typing-users) 1) "are" "is")))
+        (unless (seq-empty-p typing-users)
+          (insert (string-join typing-users ",")
+                  " "
+                  verb
+                  " typing..."))))))
 
 (provide 'maelstrom-ui-room)
 
