@@ -35,7 +35,7 @@
 (defclass maelstrom-notify-notifier (maelstrom-notifier)
   ())
 
-(cl-defmethod maelstrom-logged-name ((notifier maelstrom-notify-notifier))
+(cl-defmethod maelstrom-logged-name ((_notifier maelstrom-notify-notifier))
   "Name of NOTIFIER in the logs."
   "Notify Notifier")
 

@@ -69,7 +69,7 @@ Should take just one argument, which is the raw json-decoded data.")
 
 Should be a function of no arguments.")))
 
-(cl-defmethod maelstrom-logged-name ((sync maelstrom-sync))
+(cl-defmethod maelstrom-logged-name ((_sync maelstrom-sync))
   "Name of SYNC in the logs."
   "Sync")
 

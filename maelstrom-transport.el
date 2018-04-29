@@ -35,7 +35,7 @@
             :initform nil
             :documentation "Timeout, in seconds, of the server connections.")))
 
-(cl-defmethod maelstrom-logged-name ((tport maelstrom-transport))
+(cl-defmethod maelstrom-logged-name ((_tport maelstrom-transport))
   "Name of TPORT in the logs."
   "Transport")
 

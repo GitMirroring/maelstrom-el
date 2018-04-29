@@ -39,7 +39,7 @@
                :type string
                :initform "")))
 
-(cl-defmethod maelstrom-logged-name ((user maelstrom-user))
+(cl-defmethod maelstrom-logged-name ((_user maelstrom-user))
   "Name of USER in the logs."
   "User")
 

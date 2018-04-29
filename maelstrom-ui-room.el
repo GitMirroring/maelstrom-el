@@ -72,7 +72,7 @@ The following specifiers are recognized:
                  :type string
                  :initform "")))
 
-(cl-defmethod maelstrom-logged-name ((room maelstrom-ui-room))
+(cl-defmethod maelstrom-logged-name ((_room maelstrom-ui-room))
   "Name of ROOM in the logs."
   "UI Room")
 
@@ -154,7 +154,8 @@ The following specifiers are recognized:
 
 (defun maelstrom-ui-send-input ()
   (interactive)
-  (let* ((input (oref maelstrom-current-room input-marker))
+  (let* ((room maelstrom-current-room)
+         (input (oref maelstrom-current-room input-marker))
          (text (delete-and-extract-region (marker-position input) (point-max))))
     (maelstrom-ui-room-store-input room)
     ;; Reset the undo list so we can't undo between inputs.

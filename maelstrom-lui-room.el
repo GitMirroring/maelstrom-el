@@ -44,7 +44,7 @@
   ((old-marker :initarg :old-marker
                :type marker)))
 
-(cl-defmethod maelstrom-logged-name ((room maelstrom-lui-room))
+(cl-defmethod maelstrom-logged-name ((_room maelstrom-lui-room))
   "Name of ROOM in the logs."
   "LUI Room")
 

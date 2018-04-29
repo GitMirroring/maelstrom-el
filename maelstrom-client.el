@@ -73,7 +73,7 @@ the room settings overriding the default settings.")
    (sync :initarg :sync
          :type maelstrom-sync)))
 
-(cl-defmethod maelstrom-logged-name ((client maelstrom-client))
+(cl-defmethod maelstrom-logged-name ((_client maelstrom-client))
   "Name of CLIENT in the logs."
   "Client")
 

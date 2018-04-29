@@ -37,7 +37,7 @@
               :initform nil
               :type list)))
 
-(cl-defmethod maelstrom-logged-name ((tport maelstrom-request-transport))
+(cl-defmethod maelstrom-logged-name ((_tport maelstrom-request-transport))
   "Name of TPORT in the logs."
   "Request Transport")
 

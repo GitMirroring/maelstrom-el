@@ -52,7 +52,7 @@
            :type integer
            :documentation "Running transaction ID.")))
 
-(cl-defmethod maelstrom-logged-name ((api maelstrom-api))
+(cl-defmethod maelstrom-logged-name ((_api maelstrom-api))
   "Name of API in the logs."
   "Api")
 
@@ -295,6 +295,7 @@ THIRD-PARTY-SIGNED is an optional plist with the following:
 API Reference:
 https://matrix.org/docs/spec/client_server/r0.3.0.html#post-matrix-client-r0-join-roomidoralias"
   ;; TODO third-party-signed
+  (ignore third-party-signed)
   (maelstrom-api-post api (format "join/%s" room-id-or-alias)))
 
 (cl-defmethod maelstrom-api-leave-room ((api maelstrom-api) room-id)
@@ -432,7 +433,7 @@ https://matrix.org/docs/spec/client_server/r0.3.0.html#get-matrix-client-r0-publ
                (funcall callback api data)))))
     (maelstrom-api-get api "publicRooms"
                        :query-params query-params
-                       :callback cb)))
+                       :callback :callback (apply-partially cb api callback))))
 
 (provide 'maelstrom-api)
 ;;; maelstrom-api.el ends here

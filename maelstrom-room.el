@@ -102,7 +102,7 @@
   (dolist (member (oref room members))
     (maelstrom-logged-set-logged-levels member levels)))
 
-(cl-defmethod maelstrom-logged-name ((room maelstrom-room))
+(cl-defmethod maelstrom-logged-name ((_room maelstrom-room))
   "Name of ROOM in the logs."
   "Room")
 
