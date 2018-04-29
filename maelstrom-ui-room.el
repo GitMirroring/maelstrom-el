@@ -80,7 +80,7 @@ The following specifiers are recognized:
 
 (defvar maelstrom-ui-mode-map
   (let ((map (make-sparse-keymap)))
-    ;; TODO Modify C-a to stop at the prompt.
+    (define-key map (kbd "C-a") 'maelstrom-ui-beginning-of-line)
     (define-key map (kbd "M-n") 'maelstrom-ui-next-input)
     (define-key map (kbd "M-p") 'maelstrom-ui-previous-input)
     (define-key map (kbd "RET") 'maelstrom-ui-send-input)
@@ -93,6 +93,19 @@ The following specifiers are recognized:
 \\{maelstrom-ui-mode-map}"
   ;; Fix any issues with remote files
   (setq-local default-directory (expand-file-name (concat (or (getenv "HOME") "~") "/"))))
+
+(defun maelstrom-ui-beginning-of-line ()
+  (interactive)
+  (let* ((room maelstrom-current-room)
+         (input-marker (oref room input-marker)))
+    ;; We're after the input marker
+    (if (>= (point) (marker-position input-marker))
+        (let* ((our-line (line-number-at-pos (point)))
+               (marker-line (line-number-at-pos (marker-position input-marker))))
+          (if (eq our-line marker-line)
+              (goto-char (marker-position input-marker))
+            (beginning-of-line)))
+      (beginning-of-line))))
 
 (cl-defmethod maelstrom-ui-room-add-input ((room maelstrom-ui-room) text)
   (ring-insert (oref room input-ring) text))
