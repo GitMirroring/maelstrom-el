@@ -44,39 +44,35 @@ The following specifiers are recognized:
 - %u   name of the user who sent the message
 - %s   contents of the message
 - %%   A literal %")
-   (old-marker :initarg :old-marker
-               :type marker
+   (old-marker :type marker
                :initform (make-marker))
-   (input-marker :initarg :output-marker
-                 :type marker
+   (input-marker :type marker
                  :initform (make-marker))
-   (output-marker :initarg :output-marker
-                  :type marker
+   (output-marker :type marker
                   :initform (make-marker))
-   (typing-marker :initarg :typing-marker
-                  :type marker
+   (typing-marker :type marker
                   :initform (make-marker))
    (input-ring-size :initarg :input-ring-size
                     :initform 20
                     :type integer
                     :documentation "Size of the input ring.")
-   (input-ring :initarg :input-ring
-               :type ring
-               :initform (make-ring 20))
+   (input-ring :type ring
+               :initform (make-ring 0))
    ;; Not necessarily an integer; may be nil if looking at the "active" input,
    ;; not historic input.
-   (input-ring-pos :initarg :input-ring-pos
+   (input-ring-pos :type (or null integer)
                    :initform nil)
    ;; Stored input that the user is currently typing (the "active" input).
-   (stored-input :initarg :stored-input
-                 :type string
+   (stored-input :type string
                  :initform "")))
 
 (cl-defmethod maelstrom-logged-name ((_room maelstrom-ui-room))
   "Name of ROOM in the logs."
   "UI Room")
 
-;; TODO Allow extending the input ring
+(cl-defmethod maelstrom-room-initialize ((room maelstrom-ui-room))
+  (with-slots (input-ring input-ring-size) room
+    (ring-extend input-ring input-ring-size)))
 
 (defvar maelstrom-ui-mode-map
   (let ((map (make-sparse-keymap)))

@@ -176,7 +176,14 @@ There are three main types of rooms:
 
 *** UI
 A ~maelstrom-ui-room~ uses maelstrom's native UI to display a room's history in
-a buffer.  It allows the following configuration:
+a buffer.
+
+The native UI displays messages according to a display format.  It provides a
+single prompt, and allows cycling through previously sent messages (referred to
+here as the "input ring").  Typing notifications are displayed above the input
+prompt.
+
+It allows the following configuration:
 
 - timestamp-format :: format of the timestamp in the room.  Passed straight to
      ~format-time-string~, so check the docstring there for the format flags.
@@ -186,6 +193,7 @@ a buffer.  It allows the following configuration:
   - %u name of the user that sent the message
   - %s contents of the message
   - %% literal %
+- input-ring-size :: size of the input ring.  Defaults to 20.
 
 Example configuration:
 

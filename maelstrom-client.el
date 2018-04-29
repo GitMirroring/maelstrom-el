@@ -38,6 +38,7 @@
 (declare-function maelstrom-room-handle-ephemeral-events "maelstrom-room.el")
 (declare-function maelstrom-room-name "maelstrom-room.el")
 (declare-function maelstrom-room-update-last-batch "maelstrom-room.el")
+(declare-function maelstrom-room-initialize "maelstrom-room.el")
 
 (defclass maelstrom-client (maelstrom-logged)
   ((api :initarg :api
@@ -175,8 +176,12 @@ the room settings overriding the default settings.")
                                :notifier (oref client notifier)
                                :logger (oref client logger)
                                final-settings))))
-    (maelstrom-log-debug client "Members: %s" members)
+
+    ;; Initialize additional settings.
+    (maelstrom-room-initialize new-room)
+
     ;; Add the members to the new room
+    (maelstrom-log-debug client "Members: %s" members)
     (seq-do (lambda (member) (maelstrom-room-make-member new-room member)) members)
     (map-put (oref client rooms) room-id new-room))
   (maelstrom-log-info client "Finished making room for %s" room-id))

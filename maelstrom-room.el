@@ -97,6 +97,10 @@
                :initform nil
                :documentation "Last event processed by this room.")))
 
+(cl-defmethod maelstrom-room-initialize ((room maelstrom-room))
+  "Initialize any additional settings for ROOM."
+  )
+
 (cl-defmethod maelstrom-logged-set-logged-levels :after ((room maelstrom-room) levels)
   (maelstrom-logged-set-logged-levels (oref room notifier) levels)
   (dolist (member (oref room members))
