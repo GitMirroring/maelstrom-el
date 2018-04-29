@@ -24,6 +24,7 @@
 
 (require 'maelstrom-buffer-room)
 (require 'format-spec)
+(require 'subr-x) ;; string-join
 
 (defclass maelstrom-ui-room (maelstrom-buffer-room)
   ((timestamp-format :initarg :timestamp-format
@@ -49,6 +50,9 @@ The following specifiers are recognized:
                  :type marker
                  :initform (make-marker))
    (output-marker :initarg :output-marker
+                  :type marker
+                  :initform (make-marker))
+   (typing-marker :initarg :typing-marker
                   :type marker
                   :initform (make-marker))
    (input-ring-size :initarg :input-ring-size
@@ -89,6 +93,9 @@ The following specifiers are recognized:
     (with-current-buffer buf
       (maelstrom-ui-mode)
       (oset room output-marker (point-max-marker))
+      ;; Create an empty line for the typing notification marker
+      (insert "\n")
+      (oset room typing-marker (point-max-marker))
       (insert "\n")
       (insert (propertize "> " 'read-only t 'rear-nonsticky t 'front-sticky t))
       (oset room input-marker (point-max-marker))
@@ -140,6 +147,22 @@ The following specifiers are recognized:
     (maelstrom-log-debug room "Setting output marker back to %s"
                          (oref room old-marker))
     (oset room output-marker (oref room old-marker))))
+
+(cl-defmethod maelstrom-room-handle-typing-event :after ((room maelstrom-ui-room) event)
+  (save-mark-and-excursion
+    (goto-char (marker-position (oref room typing-marker)))
+    ;; Delete the current line
+    (delete-region (point) (save-mark-and-excursion (end-of-line) (point)))
+    (let* ((typing-users (mapcar
+                          (lambda (user-id)
+                            (maelstrom-user-display-name room user-id))
+                          (map-nested-elt event '(content user_ids))))
+           (verb (if (> (seq-length typing-users) 1) "are" "is")))
+      (unless (seq-empty-p typing-users)
+        (insert (string-join typing-users ",")
+                " "
+                verb
+                " typing...")))))
 
 (provide 'maelstrom-ui-room)
 
