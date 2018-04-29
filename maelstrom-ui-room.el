@@ -25,6 +25,7 @@
 (require 'maelstrom-buffer-room)
 (require 'format-spec)
 (require 'subr-x) ;; string-join
+(require 'ring)
 
 (defclass maelstrom-ui-room (maelstrom-buffer-room)
   ((timestamp-format :initarg :timestamp-format
@@ -61,14 +62,23 @@ The following specifiers are recognized:
                     :documentation "Size of the input ring.")
    (input-ring :initarg :input-ring
                :type ring
-               :initform (make-ring 20))))
+               :initform (make-ring 20))
+   ;; Not necessarily an integer; may be nil if looking at the "active" input,
+   ;; not historic input.
+   (input-ring-pos :initarg :input-ring-pos
+                   :initform nil)
+   ;; Stored input that the user is currently typing (the "active" input).
+   (stored-input :initarg :stored-input
+                 :type string
+                 :initform "")))
 
 ;; TODO Allow extending the input ring
 
 (defvar maelstrom-ui-mode-map
   (let ((map (make-sparse-keymap)))
-    ;; TODO Allow traversing the input ring.
     ;; TODO Modify C-a to stop at the prompt.
+    (define-key map (kbd "M-n") 'maelstrom-ui-next-input)
+    (define-key map (kbd "M-p") 'maelstrom-ui-previous-input)
     (define-key map (kbd "RET") 'maelstrom-ui-send-input)
     map)
   "Key map for Maelstrom's native UI mode.")
@@ -80,12 +90,71 @@ The following specifiers are recognized:
   ;; Fix any issues with remote files
   (setq-local default-directory (expand-file-name (concat (or (getenv "HOME") "~") "/"))))
 
+(cl-defmethod maelstrom-ui-room-add-input ((room maelstrom-ui-room) text)
+  (ring-insert (oref room input-ring) text))
+
+(cl-defmethod maelstrom-ui-room-current-input ((room maelstrom-ui-room))
+  (buffer-substring (marker-position (oref room input-marker))
+                    (point-max)))
+
+(cl-defmethod maelstrom-ui-room-delete-input ((room maelstrom-ui-room))
+  (delete-region (marker-position (oref room input-marker)) (point-max)))
+
+(cl-defmethod maelstrom-ui-room-set-input ((room maelstrom-ui-room) input)
+  "Set the input for ROOM to INPUT."
+  (maelstrom-ui-room-delete-input)
+  (save-mark-and-excursion
+    (goto-char (oref room input-marker))
+    (insert input)))
+
+(cl-defmethod maelstrom-ui-room-store-input ((room maelstrom-ui-room))
+  (oset room stored-input (maelstrom-ui-room-current-input room)))
+
+(cl-defmethod maelstrom-ui-room-restore-input ((room maelstrom-ui-room))
+  (with-slots (stored-input) room
+    (maelstrom-ui-room-set-input room stored-input)))
+
+(cl-defmethod maelstrom-ui-room-cycle-input ((room maelstrom-ui-room) dir)
+  "If DIR is positive, move forward in the input.  Otherwise, move backward."
+  (unless (ring-empty-p (oref room input-ring))
+    (pcase-let* (((eieio input-ring-pos stored-input input-ring) room)
+                 ;; The likely new position
+                 (possible-pos (+ (or input-ring-pos 0) dir))
+                 (`(,new-input . ,new-pos)
+                  (cond
+                   ;; Moving backwards to the stored input
+                   ((and input-ring-pos (< dir 0) (<= possible-pos 0))
+                    (cons stored-input nil))
+                   ;; Moving forwards past the end
+                   ((and input-ring-pos
+                         (> dir 0)
+                         (>= possible-pos (1- (ring-length input-ring))))
+                    (cons stored-input nil))
+                   (t
+                    (cons (ring-ref input-ring possible-pos) possible-pos)))))
+      ;; If we're just now starting the move through in history, store the current
+      ;; input.
+      (unless input-ring-pos
+        (maelstrom-ui-room-store-input room))
+      (oset room input-ring-pos new-pos)
+      (maelstrom-ui-room-set-input room new-input))))
+
+(defun maelstrom-ui-previous-input (dir)
+  (interactive "p")
+  (let ((room maelstrom-current-room))
+    (maelstrom-ui-room-cycle-input room (- dir))))
+
+(defun maelstrom-ui-next-input (dir)
+  (interactive "p")
+  (maelstrom-ui-previous-input dir))
+
 (defun maelstrom-ui-send-input ()
   (interactive)
   (let* ((input (oref maelstrom-current-room input-marker))
          (text (delete-and-extract-region (marker-position input) (point-max))))
-    ;; (ring-insert (oref room input-ring) text)
-    ;; (setq buffer-undo-list nil) ;; Reset the undo list
+    (maelstrom-ui-room-store-input room)
+    ;; Reset the undo list so we can't undo between inputs.
+    (setq buffer-undo-list nil)
     (maelstrom-room-send-message maelstrom-current-room text)))
 
 (cl-defmethod maelstrom-room-make-buffer ((room maelstrom-ui-room))
@@ -155,7 +224,7 @@ The following specifiers are recognized:
     (delete-region (point) (save-mark-and-excursion (end-of-line) (point)))
     (let* ((typing-users (mapcar
                           (lambda (user-id)
-                            (maelstrom-user-display-name room user-id))
+                            (maelstrom-room-get-sender room user-id))
                           (map-nested-elt event '(content user_ids))))
            (verb (if (> (seq-length typing-users) 1) "are" "is")))
       (unless (seq-empty-p typing-users)
