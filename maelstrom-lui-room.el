@@ -44,6 +44,10 @@
   ((old-marker :initarg :old-marker
                :type marker)))
 
+(cl-defmethod maelstrom-logged-name ((room maelstrom-lui-room))
+  "Name of ROOM in the logs."
+  "LUI Room")
+
 (cl-defmethod maelstrom-room-make-buffer ((room maelstrom-lui-room))
   (let ((buf (get-buffer-create (maelstrom-room-buffer-name room))))
     (with-current-buffer buf

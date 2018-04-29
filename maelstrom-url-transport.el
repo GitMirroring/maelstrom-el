@@ -37,6 +37,10 @@
             :type list
             :initform nil)))
 
+(cl-defmethod maelstrom-logged-name ((tport maelstrom-url-transport))
+  "Name of TPORT in the logs."
+  "URL Transport")
+
 (defun maelstrom--url-retrieve-callback (_status tport callback)
   (oset tport buffers
         (seq-remove (lambda (buf) (equal (current-buffer) buf))

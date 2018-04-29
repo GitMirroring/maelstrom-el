@@ -35,6 +35,10 @@
 (defclass maelstrom-alert-notifier (maelstrom-notifier)
   ())
 
+(cl-defmethod maelstrom-logged-name ((notifier maelstrom-alert-notifier))
+  "Name of NOTIFIER in the logs"
+  "Alert Notifier")
+
 (cl-defmethod maelstrom-notifier-notify ((notifier maelstrom-alert-notifier) text source-room)
   (apply 'alert text
          :title (maelstrom-room-name source-room)

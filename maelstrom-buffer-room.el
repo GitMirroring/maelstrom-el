@@ -29,6 +29,10 @@
   ((buffer :initarg :buffer
            :initform nil)))
 
+(cl-defmethod maelstrom-logged-name ((room maelstrom-buffer-room))
+  "Name of ROOM in the logs."
+  "Buffer Room")
+
 (cl-defmethod maelstrom-room-buffer ((room maelstrom-buffer-room))
   (oref room buffer))
 

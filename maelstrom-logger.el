@@ -54,12 +54,13 @@ Log buffers will be named `maelstrom-log-buffer-prefix' - CLIENT-NAME."
                     :initform ""
                     :type string)
    (log-format :initarg :log-format
-               :initform "%t [%l] %m"
+               :initform "%t [%n %l] %m"
                :type string
                :documentation "Format to use when printing a message in the log buffer.
 
   This is a format string as follows:
 
+      %n for object name
       %l for level
       %m for message
       %t for time
@@ -71,12 +72,13 @@ Log buffers will be named `maelstrom-log-buffer-prefix' - CLIENT-NAME."
 
   This is passed straight to `format-time-string'.")))
 
-(cl-defmethod maelstrom-logger-log ((logger maelstrom-logger) level msg &rest msgargs)
+(cl-defmethod maelstrom-logger-log ((logger maelstrom-logger) level name msg &rest msgargs)
   (when (maelstrom-logger-logging-level-p logger level)
     (let* ((string (apply 'format msg msgargs))
            (time-string (format-time-string (oref logger time-format)))
            (log-spec (format-spec-make ?l (upcase (symbol-name level))
                                        ?t time-string
+                                       ?n name
                                        ?m string))
            (final-string (format-spec (oref logger log-format) log-spec)))
       (with-current-buffer (maelstrom-logger-buffer logger)
@@ -108,7 +110,13 @@ Log buffers will be named `maelstrom-log-buffer-prefix' - CLIENT-NAME."
            :type maelstrom-logger)))
 
 (cl-defmethod maelstrom-log ((obj maelstrom-logged) level msg &rest msgargs)
-  (apply 'maelstrom-logger-log (oref obj logger) level msg msgargs))
+  (apply 'maelstrom-logger-log
+         (oref obj logger)
+         level
+         (maelstrom-logged-name obj)
+         msg msgargs))
+
+(cl-defgeneric maelstrom-logged-name ((obj maelstrom-logged)))
 
 ;; A few built-in levels
 

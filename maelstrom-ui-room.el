@@ -72,6 +72,10 @@ The following specifiers are recognized:
                  :type string
                  :initform "")))
 
+(cl-defmethod maelstrom-logged-name ((room maelstrom-ui-room))
+  "Name of ROOM in the logs."
+  "UI Room")
+
 ;; TODO Allow extending the input ring
 
 (defvar maelstrom-ui-mode-map

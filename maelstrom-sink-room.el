@@ -39,6 +39,10 @@ SENDER is the user ID of the sender of the event
 TIMESTAMP-MS is the timestamp, in milliseconds, of the event
 CONTENT is content of the event")
 
+(cl-defmethod maelstrom-logged-name ((room maelstrom-sink-room))
+  "Name of ROOM in the logs."
+  "Sink Room")
+
 (cl-defmethod maelstrom-sink-room-handle-basic-message ((room maelstrom-sink-room) sender timestamp-ms content)
   (dolist (callback (oref room callbacks))
     (funcall callback room sender timestamp-ms content)))

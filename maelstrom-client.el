@@ -73,6 +73,10 @@ the room settings overriding the default settings.")
    (sync :initarg :sync
          :type maelstrom-sync)))
 
+(cl-defmethod maelstrom-logged-name ((client maelstrom-client))
+  "Name of CLIENT in the logs."
+  "Client")
+
 (cl-defmethod maelstrom-logged-set-logged-levels :after ((client maelstrom-client) levels)
   (maelstrom-logged-set-logged-levels (oref client api) levels)
   (maelstrom-logged-set-logged-levels (oref client sync) levels)

@@ -52,6 +52,10 @@
            :type integer
            :documentation "Running transaction ID.")))
 
+(cl-defmethod maelstrom-logged-name ((api maelstrom-api))
+  "Name of API in the logs."
+  "Api")
+
 (cl-defmethod maelstrom-logged-set-logged-levels :after ((api maelstrom-api) levels)
   (maelstrom-logged-set-logged-levels (oref api tport) levels))
 

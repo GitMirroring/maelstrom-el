@@ -39,6 +39,10 @@
                :type string
                :initform "")))
 
+(cl-defmethod maelstrom-logged-name ((user maelstrom-user))
+  "Name of USER in the logs."
+  "User")
+
 (cl-defmethod maelstrom-user-display-name ((user maelstrom-user))
   (oref user display-name))
 

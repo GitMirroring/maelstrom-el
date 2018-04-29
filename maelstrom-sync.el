@@ -69,10 +69,15 @@ Should take just one argument, which is the raw json-decoded data.")
 
 Should be a function of no arguments.")))
 
+(cl-defmethod maelstrom-logged-name ((sync maelstrom-sync))
+  "Name of SYNC in the logs."
+  "Sync")
+
 (cl-defmethod maelstrom-sync-cancel-watchdog ((sync maelstrom-sync))
   (cancel-timer (oref sync sync-watchdog)))
 
 (cl-defmethod maelstrom-sync-cancel ((sync maelstrom-sync))
+  (maelstrom-log-debug sync "Cancelling sync driver")
   (maelstrom-sync-cancel-watchdog sync)
   (oset sync :sync-token nil))
 

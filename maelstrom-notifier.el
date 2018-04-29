@@ -35,6 +35,10 @@
                    :type list
                    :documentation "Additional arguments to pass to the backend function.")))
 
+(cl-defmethod maelstrom-logged-name ((notifier maelstrom-notifier))
+  "Name of NOTIFIER in the logs."
+  "Notifier")
+
 (cl-defgeneric maelstrom-notifier-notify ((notifier maelstrom-notifier) text source-room))
 
 (provide 'maelstrom-notifier)

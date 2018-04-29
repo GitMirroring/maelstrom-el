@@ -102,6 +102,10 @@
   (dolist (member (oref room members))
     (maelstrom-logged-set-logged-levels member levels)))
 
+(cl-defmethod maelstrom-logged-name ((room maelstrom-room))
+  "Name of ROOM in the logs."
+  "Room")
+
 (cl-defmethod maelstrom-room-api ((room maelstrom-room))
   "Return the API object for ROOM."
   (oref (oref room client) api))
