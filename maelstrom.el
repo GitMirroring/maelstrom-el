@@ -350,8 +350,16 @@ See the documentation of `maelstrom-register-client' for details of each option.
   (maelstrom-client-login client))
 
 (defun maelstrom-activate-room (room)
-  "If double prefix arg is given, select the client.  Otherwise, use
-the default."
+  "Activates room ROOM.
+
+If double prefix arg is given, select the client.  Otherwise, use
+the default.
+
+Only presents names of rooms of which the user is currently a member.
+To join rooms on the server, use `maelstrom-join-room'.
+
+To join a buffer room and make it current,
+ use `maelstrom-activate-buffer-room'."
   (interactive
    (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
      (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
@@ -360,7 +368,13 @@ the default."
 (defun maelstrom-activate-buffer-room (room &optional other-window)
   "Activate maelstrom-buffer-room ROOM.
 
-If prefix arg is given, use other window."
+This is similar to `maelstrom-activate-room', but also displays
+the room's buffer.
+
+If prefix arg is given, use other window.
+
+Only presents names of rooms of which the user is currently a member.
+To join rooms on the server, use `maelstrom-join-room'."
   (interactive
    (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
      (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
@@ -390,15 +404,24 @@ If prefix arg is given, use other window."
 (defun maelstrom-set-logged-levels (client levels)
   (interactive
    (when-let* ((clnt (maelstrom--choose-client (not current-prefix-arg))))
-     (list clnt (read-minibuffer "Logged Levels: " (prin1-to-string (oref (oref clnt logger) logged-levels))))))
+     (list clnt (read-minibuffer "Logged Levels: "
+                                 (prin1-to-string (oref (oref clnt logger)
+                                                        logged-levels))))))
   (maelstrom-logged-set-logged-levels client levels))
 
 (defun maelstrom-create-room (client room-name visibility)
   (interactive
    (list (maelstrom--choose-client nil)
-         (read-string "Name: ")
+         (read-string "Room Name: ")
          (completing-read "Visibility: " '("public" "private"))))
   (maelstrom-client-create-room client room-name visibility))
+
+;; TODO Provide completion for rooms on the server.
+(defun maelstrom-join-room (client room-id-or-alias)
+  (interactive
+   (list (maelstrom--choose-client nil)
+         (read-string "Room Name: ")))
+  (maelstrom-client-join-room-alias client room-id-or-alias))
 
 (provide 'maelstrom)
 

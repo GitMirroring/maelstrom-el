@@ -276,6 +276,23 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
 (cl-defmethod maelstrom-api-join-room ((api maelstrom-api) room-id)
   (maelstrom-api-post api (format "/rooms/%s/join" room-id)))
 
+(cl-defmethod maelstrom-api-join-room-alias ((api maelstrom-api) room-id-or-alias &optional third-party-signed)
+  "Join a room with ID or alias ROOM-ID-OR-ALIAS.
+
+API is the API object that drives the command.
+
+THIRD-PARTY-SIGNED is an optional plist with the following:
+
+:sender      matrix ID of the user that invited the current one
+:mxid        matrix ID of the invitee (current user)
+:token       state key of the m.room.third_party_invite event
+:signatures  signatures of the entire signed object
+
+API Reference:
+https://matrix.org/docs/spec/client_server/r0.3.0.html#post-matrix-client-r0-join-roomidoralias"
+  ;; TODO third-party-signed
+  (maelstrom-api-post api (format "join/%s" room-id-or-alias)))
+
 (cl-defmethod maelstrom-api-leave-room ((api maelstrom-api) room-id)
   (maelstrom-api-post api (format "/rooms/%s/leave" room-id)))
 

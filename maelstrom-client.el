@@ -248,6 +248,9 @@ DATA is an alist with the car as the room name symbol."
 (cl-defmethod maelstrom-client-join-room ((client maelstrom-client) room-id)
   (maelstrom-api-join-room (oref client api) room-id))
 
+(cl-defmethod maelstrom-client-join-room-alias ((client maelstrom-client) room-id-or-alias)
+  (maelstrom-api-join-room (oref client api) room-id-or-alias))
+
 (cl-defmethod maelstrom-client-create-room ((client maelstrom-client) room-name visibility)
   (maelstrom-api-create-room (oref client api)
                              :room-alias room-name
