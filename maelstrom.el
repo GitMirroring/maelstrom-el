@@ -423,6 +423,16 @@ To join rooms on the server, use `maelstrom-join-room'."
          (read-string "Room Name: ")))
   (maelstrom-client-join-room-alias client room-id-or-alias))
 
+(defun maelstrom-leave-room (client room)
+  "Tell CLIENT to leave ROOM on the server.
+
+If a prefix is given, select the client to use.  Otherwise, use
+the default."
+  (interactive
+   (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 4)))))
+     (list clnt (maelstrom-client--choose-room clnt))))
+  (maelstrom-client-leave-room client room))
+
 (provide 'maelstrom)
 
 ;;; maelstrom.el ends here
