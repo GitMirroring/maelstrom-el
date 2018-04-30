@@ -167,6 +167,7 @@ The following specifiers are recognized:
          (input (oref maelstrom-current-room input-marker))
          (text (delete-and-extract-region (marker-position input) (point-max))))
     (maelstrom-ui-room-store-input room)
+    (maelstrom-room-stop-typing room)
     ;; Reset the undo list so we can't undo between inputs.
     (setq buffer-undo-list nil)
     (maelstrom-room-send-message maelstrom-current-room text)))

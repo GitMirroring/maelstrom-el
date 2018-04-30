@@ -328,7 +328,8 @@ Default implementation does nothing."
 
 (cl-defmethod maelstrom-room-stop-typing ((room maelstrom-room))
   (maelstrom-log-debug room "Sending stop typing command")
-  (cancel-timer maelstrom-room-continue-typing-timer)
+  (when maelstrom-room-continue-typing-timer
+    (cancel-timer maelstrom-room-continue-typing-timer))
   (setq maelstrom-room-continue-typing-timer nil
         maelstrom-room-stop-typing-timer nil)
   (maelstrom-room-send-typing-notification room nil))
