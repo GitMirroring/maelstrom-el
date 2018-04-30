@@ -3,9 +3,6 @@
 ;; Copyright (C) 2017 Ian Dunn
 
 ;; Author: Ian Dunn <dunni@gnu.org>
-;; Maintainer: Ian Dunn <dunni@gnu.org>
-;; Keywords: application
-;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
 

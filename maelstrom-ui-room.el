@@ -166,7 +166,6 @@ The following specifiers are recognized:
 (defun maelstrom-ui-send-input ()
   (interactive)
   (let* ((room maelstrom-current-room)
-         (input (oref maelstrom-current-room input-marker))
          (text (maelstrom-ui-room-current-input room)))
     (maelstrom-ui-room-delete-input room)
     (maelstrom-ui-room-add-input room text)

@@ -3,10 +3,6 @@
 ;; Copyright (C) 2017 Ian Dunn
 
 ;; Author: Ian Dunn <dunni@gnu.org>
-;; Maintainer: Ian Dunn <dunni@gnu.org>
-;; Keywords: application
-;; Package-Requires: ((emacs "25.1") (request "0.1"))
-;; Version: 0.1
 
 ;; This file is NOT part of GNU Emacs.
 
@@ -26,10 +22,12 @@
 
 ;;; Code:
 
+ ;; Don't barf if the byte compiler can't find this
+(if t (require 'request))
+
 (eval-when-compile (require 'subr-x))
 
 (require 'maelstrom-transport)
-(require 'request)
 (require 'json)
 
 (defclass maelstrom-request-transport (maelstrom-transport)
