@@ -103,13 +103,17 @@ Repeatedly sends /sync queries."
                     (timer--repeat-delay sync-watchdog))
     (timer-activate sync-watchdog)))
 
+(cl-defmethod maelstrom-sync-api-valid-p ((sync maelstrom-sync))
+  "Return non-nil if SYNC's API object is valid."
+  (not (string-empty-p (oref (oref sync api) access-token))))
+
 (cl-defmethod maelstrom-sync-handler ((sync maelstrom-sync) data)
   "DATA contains the response from the server."
   (with-slots (callback interval-ms sync-retries) sync
     (maelstrom-log-info sync "Calling Sync Handler")
 
     ;; NIL data means there was an error.
-    (when data
+    (when (and data (maelstrom-sync-api-valid-p sync))
       ;; Reset the sync retries and watchdog
       (oset sync :sync-retries 0)
       (maelstrom-log-debug sync "Cancelling watchdog timer")
