@@ -6,7 +6,7 @@
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
 ;; Package-Requires: ((emacs "25.1") (json "1.4") (eieio "1.4"))
-;; Version: 0.4.2
+;; Version: 0.4.3
 
 ;; This file is NOT part of GNU Emacs.
 
