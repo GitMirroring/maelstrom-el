@@ -76,7 +76,9 @@
           (push buf (oref tport buffers)))
       (when-let* ((buf (url-retrieve-synchronously url t nil (oref tport timeout))))
         (with-current-buffer buf
-          (maelstrom-url-transport-parse-response tport))))))
+          (maelstrom-url-transport-parse-response tport))
+        ;; Cleanup the buffer
+        (kill-buffer buf)))))
 
 (cl-defmethod maelstrom-transport-cancel ((tport maelstrom-url-transport))
   (dolist (buf (oref tport buffers))
