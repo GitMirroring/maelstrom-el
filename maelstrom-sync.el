@@ -35,6 +35,9 @@
                 :documentation "Interval between sync requests, in milliseconds.")
    (sync-watchdog :initarg :sync-watchdog
                   :type timer)
+   (watchdog-interval-sec :initarg :watchdog-interval-sec
+                         :type number
+                         :initform 1)
    (max-retries :initarg :max-retries
                 :type integer
                 :initform 10
@@ -92,15 +95,13 @@ Repeatedly sends /sync queries."
     (maelstrom-sync-restart-watchdog sync)))
 
 (cl-defmethod maelstrom-sync-restart-watchdog ((sync maelstrom-sync))
+  ;; Cancel the watchdog if it's already running.
   (maelstrom-sync-cancel-watchdog sync)
-  (with-slots (sync-watchdog) sync
+  (with-slots (sync-watchdog watchdog-interval-sec) sync
     ;; Activate the watchdog
-    (maelstrom-log-debug sync "Repeat Interval: %s"
-                         (timer--repeat-delay sync-watchdog))
     (timer-set-time sync-watchdog
                     (timer-relative-time (current-time)
-                                         (timer--repeat-delay sync-watchdog))
-                    (timer--repeat-delay sync-watchdog))
+                                         watchdog-interval-sec))
     (timer-activate sync-watchdog)))
 
 (cl-defmethod maelstrom-sync-api-valid-p ((sync maelstrom-sync))
@@ -109,19 +110,19 @@ Repeatedly sends /sync queries."
 
 (cl-defmethod maelstrom-sync-handler ((sync maelstrom-sync) data)
   "DATA contains the response from the server."
-  (with-slots (callback interval-ms sync-retries) sync
+  (with-slots (callback interval-ms sync-retries sync-token) sync
     (maelstrom-log-info sync "Calling Sync Handler")
 
     ;; NIL data means there was an error.
     (when (and data (maelstrom-sync-api-valid-p sync))
       ;; Reset the sync retries and watchdog
-      (oset sync :sync-retries 0)
+      (setq sync-retries 0)
       (maelstrom-log-debug sync "Cancelling watchdog timer")
       (maelstrom-sync-cancel-watchdog sync)
 
       ;; Store next_batch
       (maelstrom-log-debug sync "Setting sync token to %s" (map-elt data 'next\_batch))
-      (oset sync :sync-token (map-elt data 'next\_batch))
+      (setq sync-token (map-elt data 'next\_batch))
       (maelstrom-log-debug sync "Got sync data %s" data)
 
       (funcall callback data)
@@ -132,20 +133,25 @@ Repeatedly sends /sync queries."
 (cl-defmethod maelstrom-sync--watchdog-driver ((sync maelstrom-sync))
   "Called when CLIENT has waited too long for a sync response."
   (with-slots (api sync-retries max-retries sync-retry-wait-interval-ms watchdog-timeout-callback) sync
+    (maelstrom-log-debug sync "Calling sync watchdog driver")
+    ;; Cancel all pending requests
     (maelstrom-api-cancel-request api)
     (cl-incf sync-retries)
     ;; If we haven't exceeded the max retries yet, try again
     (if (< sync-retries max-retries)
-        (run-at-time (/ sync-retry-wait-interval-ms 1000.0) nil 'maelstrom-sync-driver sync)
+        ;; Fire another sync, and restart the watchdog timer.
+        (progn
+          (run-at-time (/ sync-retry-wait-interval-ms 1000.0) nil 'maelstrom-sync-driver sync)
+          (maelstrom-sync-restart-watchdog sync))
       (message "Maelstrom: Max sync retries exceeded; logging out")
       ;; We don't have a connection, so don't bother sending the logout command
       (funcall watchdog-timeout-callback))))
 
 (cl-defmethod maelstrom-sync-set-watchdog ((sync maelstrom-sync) watchdog timeout)
+  (oset sync watchdog-interval-sec timeout)
   ;; Set this to go off at the next interval of TIMEOUT
   (timer-set-time watchdog
-                  (timer-next-integral-multiple-of-time (current-time) timeout)
-                  timeout)
+                  (timer-next-integral-multiple-of-time (current-time) timeout))
   (timer-set-function watchdog 'maelstrom-sync--watchdog-driver
                       (list sync))
   (timer-activate watchdog t) ;; Make watchdog inactive to start
