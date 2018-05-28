@@ -188,6 +188,7 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                        :callback callback)))
 
 ;; TODO Handle Responses for each of these; return it to the user or run a callback
+
 (cl-defmethod maelstrom-api-create-room ((api maelstrom-api) &key room-alias public invitees)
   (let ((content `(("visibility" . ,(if public "public" "private")))))
     (when room-alias
@@ -431,7 +432,7 @@ https://matrix.org/docs/spec/client_server/r0.3.0.html#get-matrix-client-r0-publ
              (lambda (api callback data)
                ;; data contains a map of information
                (funcall callback api data)))))
-    (maelstrom-api-get api "publicRooms"
+    (maelstrom-api-get api "/publicRooms"
                        :query-params query-params
                        :callback (apply-partially cb api callback))))
 
