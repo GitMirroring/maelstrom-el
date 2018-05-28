@@ -6,7 +6,7 @@
 ;; Maintainer: Ian Dunn <dunni@gnu.org>
 ;; Keywords: application
 ;; Package-Requires: ((emacs "25.1") (json "1.4") (eieio "1.4"))
-;; Version: 0.4.3
+;; Version: 0.5
 
 ;; This file is NOT part of GNU Emacs.
 
@@ -213,7 +213,9 @@ LOGGER is a maelstrom-logger."
                                                       10))
     new-sync))
 
-(cl-defun maelstrom-create-client (&key name homeserver-url username
+(cl-defun maelstrom-create-client (&key name homeserver-url
+                                        (username "")
+                                        (email "")
                                         (room-settings maelstrom-default-room-settings)
                                         (log-settings maelstrom-default-log-settings)
                                         (sync-settings maelstrom-default-sync-settings)
@@ -239,6 +241,7 @@ LOGGER is a maelstrom-logger."
                                             :api new-api
                                             :logger new-logger
                                             :username username
+                                            :email email
                                             :room-settings room-settings
                                             :notifier new-notifier)))
     (oset new-client :sync (apply 'maelstrom-create-sync
@@ -250,7 +253,9 @@ LOGGER is a maelstrom-logger."
                                    sync-settings)))
     new-client))
 
-(cl-defun maelstrom-register-client (&key name default homeserver-url username
+(cl-defun maelstrom-register-client (&key name default homeserver-url
+                                          (username "")
+                                          (email "")
                                           (room-settings maelstrom-default-room-settings)
                                           (log-settings maelstrom-default-log-settings)
                                           (sync-settings maelstrom-default-sync-settings)
@@ -259,6 +264,7 @@ LOGGER is a maelstrom-logger."
   (when-let* ((new-client (maelstrom-create-client :name name
                                                    :homeserver-url homeserver-url
                                                    :username username
+                                                   :email email
                                                    :room-settings room-settings
                                                    :log-settings log-settings
                                                    :sync-settings sync-settings
@@ -277,7 +283,7 @@ LOGGER is a maelstrom-logger."
 (defun maelstrom-register-clients (&optional clients)
   "If CLIENTS is nil, then use `maelstrom-default-registered-clients'."
   (setq clients (or clients maelstrom-default-registered-clients))
-  (pcase-dolist (`(,name ,default ,homeserver-url ,username
+  (pcase-dolist (`(,name ,default ,homeserver-url ,username ,email
                          ,sync-settings ,room-settings ,notifier-settings
                          ,transport-settings ,log-settings)
                  clients)
@@ -285,6 +291,7 @@ LOGGER is a maelstrom-logger."
                                :default default
                                :homeserver-url homeserver-url
                                :username username
+                               :email email
                                :room-settings room-settings
                                :notifier-settings notifier-settings
                                :transport-settings transport-settings
@@ -303,6 +310,7 @@ See the documentation of `maelstrom-register-client' for details of each option.
            (boolean :tag "Default" nil)
            (string :tag "Homeserver URL" "https://matrix.org")
            (string :tag "Username")
+           (string :tag "Email")
            (plist :tag "Sync Settings" ,maelstrom-default-sync-settings)
            (plist :tag "Room Settings" ,maelstrom-default-room-settings)
            (plist :tag "Notifier Settings" ,maelstrom-default-notifier-settings)
@@ -376,8 +384,8 @@ If prefix arg is given, use other window.
 Only presents names of rooms of which the user is currently a member.
 To join rooms on the server, use `maelstrom-join-room'."
   (interactive
-   (let ((clnt (maelstrom--choose-client (not (eq current-prefix-arg 16)))))
-     (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg 4))))
+   (let ((clnt (maelstrom--choose-client (not (eq (prefix-numeric-value current-prefix-arg) 16)))))
+     (list (maelstrom-client--choose-room clnt) (eq current-prefix-arg '(4)))))
   (maelstrom-room-activate room)
   (maelstrom-room-switch-to-buffer room other-window))
 
@@ -419,7 +427,7 @@ To join rooms on the server, use `maelstrom-join-room'."
 ;; TODO Provide completion for rooms on the server.
 (defun maelstrom-join-room (client room-id-or-alias)
   (interactive
-   (list (maelstrom--choose-client nil)
+   (list (maelstrom--choose-client (not current-prefix-arg))
          (read-string "Room Name: ")))
   (maelstrom-client-join-room-alias client room-id-or-alias))
 

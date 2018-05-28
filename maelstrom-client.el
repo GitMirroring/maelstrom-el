@@ -45,7 +45,15 @@
           :type list
           :initform nil)
    (username :initarg :username
-             :type string)
+             :type string
+             :initform "")
+   (email :initarg :email
+          :type string
+          :initform ""
+          :documentation
+          "Email to use instead of username.
+
+If username is given, overrides this setting.")
    (user-id :initarg :user-id
             :type string
             :initform "")
@@ -81,12 +89,19 @@ the room settings overriding the default settings.")
   (dolist (room (oref client rooms))
     (maelstrom-logged-set-logged-levels room levels)))
 
+(cl-defmethod maelstrom-client-identity ((client maelstrom-client))
+  (with-slots (username email name) client
+    (cond
+     ((not (string-empty-p username)) username)
+     ((not (string-empty-p email)) email)
+     (t (error "No username given for client %s" name)))))
+
 (cl-defmethod maelstrom-client-get-password ((client maelstrom-client))
   (when-let* ((auth-source-creation-prompts
                '((username . "Matrix identity: ")
                  (secret . "Matrix password for %u (homeserver: %h): ")))
               (found (nth 0 (auth-source-search :host (maelstrom-client-homeserver-host client)
-                                                :user (oref client username)
+                                                :user (maelstrom-client-identity client)
                                                 :require '(:user :secret)
                                                 :create t)))
               (secret (plist-get found :secret)))
@@ -100,12 +115,25 @@ the room settings overriding the default settings.")
   "Return non-nil if CLIENT is logged in."
   (not (string-empty-p (oref client user-id))))
 
+(cl-defmethod maelstrom-client-login-username ((client maelstrom-client))
+  (with-slots (username api) client
+    (maelstrom-api-login-password
+     api username (maelstrom-client-get-password client)
+     :callback (apply-partially 'maelstrom-client-handle-login client))))
+
+(cl-defmethod maelstrom-client-login-email ((client maelstrom-client))
+  (with-slots (email api) client
+    (maelstrom-api-login-email-password
+     api email (maelstrom-client-get-password client)
+     :callback (apply-partially 'maelstrom-client-handle-login client))))
+
 (cl-defmethod maelstrom-client-login ((client maelstrom-client))
   (unless (maelstrom-client-logged-in-p client)
-    (let* ((username (oref client username))
-           (password (maelstrom-client-get-password client)))
-      (maelstrom-api-login-password (oref client api) username password
-                                    :callback (apply-partially 'maelstrom-client-handle-login client)))))
+    (with-slots (username email) client
+      (cond
+       ((not (string-empty-p username)) (maelstrom-client-login-username client))
+       ((not (string-empty-p email)) (maelstrom-client-login-email client))
+       (t (error "No username or email given for client %s" name))))))
 
 ;; Second argument is API, which we don't need
 (cl-defmethod maelstrom-client-handle-login ((client maelstrom-client) _api data)
@@ -255,7 +283,7 @@ DATA is an alist with the car as the room name symbol."
   (maelstrom-api-join-room (oref client api) room-id))
 
 (cl-defmethod maelstrom-client-join-room-alias ((client maelstrom-client) room-id-or-alias)
-  (maelstrom-api-join-room (oref client api) room-id-or-alias))
+  (maelstrom-api-join-room-alias (oref client api) room-id-or-alias))
 
 (cl-defmethod maelstrom-client-create-room ((client maelstrom-client) room-name visibility)
   (maelstrom-api-create-room (oref client api)

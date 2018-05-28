@@ -153,6 +153,13 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
                          ("password" . ,password))
                        :callback callback))
 
+(cl-defmethod maelstrom-api-login-email-password ((api maelstrom-api) email password &key callback)
+  (maelstrom-api-login api "m.login.password"
+                       `(("medium"     . "email")
+                         ("address" . ,email)
+                         ("password" . ,password))
+                       :callback callback))
+
 (cl-defmethod maelstrom-api-logout ((api maelstrom-api) &key callback)
   (maelstrom-log-debug api "Calling logout from API")
   ;; Cancel all pending requests while the access token is still valid
@@ -188,9 +195,6 @@ ARG-LIST is an alist of additional key/values to add to the submitted JSON."
     (when invitees
       (map-put content "invite" invitees))
     (maelstrom-api-post api "/createRoom" :content content)))
-
-(cl-defmethod maelstrom-api-join-room ((api maelstrom-api) room-id)
-  (maelstrom-api-post api (format "/join/%s" room-id)))
 
 (cl-defmethod maelstrom-api-send-state-event ((api maelstrom-api) room-id event-type
                                               content &key state-key timestamp)
@@ -292,7 +296,7 @@ API Reference:
 https://matrix.org/docs/spec/client_server/r0.3.0.html#post-matrix-client-r0-join-roomidoralias"
   ;; TODO third-party-signed
   (ignore third-party-signed)
-  (maelstrom-api-post api (format "join/%s" room-id-or-alias)))
+  (maelstrom-api-post api (format "/join/%s" room-id-or-alias)))
 
 (cl-defmethod maelstrom-api-leave-room ((api maelstrom-api) room-id)
   (maelstrom-api-post api (format "/rooms/%s/leave" room-id)))
@@ -429,7 +433,7 @@ https://matrix.org/docs/spec/client_server/r0.3.0.html#get-matrix-client-r0-publ
                (funcall callback api data)))))
     (maelstrom-api-get api "publicRooms"
                        :query-params query-params
-                       :callback :callback (apply-partially cb api callback))))
+                       :callback (apply-partially cb api callback))))
 
 (provide 'maelstrom-api)
 ;;; maelstrom-api.el ends here

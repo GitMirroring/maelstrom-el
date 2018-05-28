@@ -70,6 +70,7 @@
          (url-show-status nil) ;; Don't keep printing "Contacting host:" messages
          ;; (url-registered-auth-schemes nil) ;; We're handling Authorization, so URL doesn't have to
          (sync (not callback)))
+    (maelstrom-log-debug tport "Request: %s" path)
     (if (not sync)
         (when-let* ((buf (url-retrieve url 'maelstrom--url-retrieve-callback
                                        (list tport callback))))
