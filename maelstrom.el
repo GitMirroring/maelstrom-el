@@ -393,8 +393,11 @@ To join rooms on the server, use `maelstrom-join-room'."
   (let ((rooms (maelstrom-client--room-map maelstrom-default-client)))
     (maelstrom-activate-room (map-elt rooms room nil 'equal))))
 
-(defun maelstrom-activate-buffer-room-by-name (room &optional other-window)
-  (let ((rooms (maelstrom-client--room-map maelstrom-default-client)))
+(defun maelstrom-activate-buffer-room-by-name (room &optional client-name other-window)
+  (let* ((client (if client-name
+                     (map-elt maelstrom-registered-clients client-name)
+                   maelstrom-default-client))
+         (rooms (maelstrom-client--room-map client)))
     (maelstrom-activate-buffer-room (map-elt rooms room nil 'equal) other-window)))
 
 (defun maelstrom-deactivate-room (room)
