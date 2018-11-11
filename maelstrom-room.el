@@ -173,7 +173,8 @@ Key MSG-TYPE is the type of message, defaulting to \"m.text\"."
   ;; post a message with content of ((m.read event-id))
   (maelstrom-api-send-read-markers (maelstrom-room-api room)
                                    (oref room id)
-                                   `(("m.read" . ,event-id))))
+                                   `(("m.full_read" . ,event-id)
+                                     ("m.read" . ,event-id))))
 
 (cl-defmethod maelstrom-room-mark-events-as-read ((room maelstrom-room))
   "Mark all events in ROOM as read."
