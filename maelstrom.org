@@ -366,3 +366,8 @@ Looks easy, right?  Extra-settings is passed verbatim, and can be read in via
 * Contributing
 We make this up as we go along, so bug reports and contributions are quite
 welcome.
+* Changelog
+** 0.5.2
+
+- Fixed a bug in posting read receipts
+- Made room activation interface more usable
